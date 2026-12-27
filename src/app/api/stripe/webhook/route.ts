@@ -1,4 +1,4 @@
-import { handleWebhook } from '@/lib/payments'
+import { handleWebhook } from '@/lib/stripe-messages'
 import { paymentDeps } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {

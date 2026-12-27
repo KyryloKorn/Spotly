@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, mock, test } from 'node:test'
-import { cancelCheckout, checkPayments, continueCheckout, handleWebhook, startCheckout } from '../../src/lib/payments.ts'
+import { cancelCheckout, continueCheckout, startCheckout } from '../../src/lib/payments.ts'
+import { checkPayments, handleWebhook } from '../../src/lib/stripe-messages.ts'
 import { count, deliver, deps, fake, message, open, place, runOut, secret, startOver, statusOf } from './checkout.ts'
 import { clearData, sql, prague } from './local.ts'
 

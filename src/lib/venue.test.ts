@@ -23,6 +23,7 @@ const venue: Venue = {
   spots: [spot(1, 1, 4, 90, 180), spot(2, 1, 8, 90, 180), spot(3, 2, 1, 60, 480), spot(4, 2, 8, 60, 480)],
   hours: [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens: '08:00:00', closes: '22:00:00' })),
   closedDays: ['2027-01-06'],
+  isMember: false,
   windowDays: 14,
 }
 // Tuesday, 12:10 in Prague

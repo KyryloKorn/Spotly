@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, mock, test } from 'node:test'
 import { loadBooking, loadBookings } from '../../src/lib/my-bookings.ts'
-import { cancelBooking, checkPayments } from '../../src/lib/payments.ts'
+import { cancelBooking } from '../../src/lib/payments.ts'
+import { checkPayments } from '../../src/lib/stripe-messages.ts'
 import { count, deliver, deps, fake, message, open, openAndPay, place, startOver, statusOf } from './checkout.ts'
 import { clearData, createPerson, prague, signIn, sql } from './local.ts'
 

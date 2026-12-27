@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { handleWebhook, startCheckout, type Deps } from '../../src/lib/payments.ts'
+import { startCheckout, type Deps } from '../../src/lib/payments.ts'
+import { handleWebhook } from '../../src/lib/stripe-messages.ts'
 import { startFakeStripe } from './fake-stripe.ts'
 import { clearData, createCrowd, prague, server, spotId, sql } from './local.ts'
 

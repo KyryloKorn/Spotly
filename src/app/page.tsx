@@ -20,13 +20,15 @@ async function loadVenue(supabase: Database, userId: string | undefined): Promis
         .gt('current_period_end', new Date(Date.now() - 86_400_000).toISOString()).limit(1).throwOnError()
       : { data: [] },
   ])
+  const isMember = membership.data.length > 0
   return {
     settings: settings.data,
     zones: zones.data,
     spots: spots.data,
     hours: hours.data,
     closedDays: closedDays.data.map(({ day }) => day),
-    windowDays: membership.data.length > 0 ? settings.data.member_window_days : settings.data.booking_window_days,
+    isMember,
+    windowDays: isMember ? settings.data.member_window_days : settings.data.booking_window_days,
   }
 }
 

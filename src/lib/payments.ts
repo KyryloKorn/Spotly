@@ -8,7 +8,7 @@ export type PlaceRequest = { spotId: number; start: string; minutes: number; gue
 export type Checkout = { ok: true; url: string } | { ok: false; code: string }
 export type Result = { ok: true } | { ok: false; code: string }
 
-type Person = { id: string; email?: string }
+export type Person = { id: string; email?: string }
 type Booking = Tables<'bookings'>
 
 function bookingUrl(siteUrl: string, code: string): string {
@@ -135,7 +135,7 @@ function idOf(value: string | { id: string } | null): string | null {
   return typeof value === 'string' ? value : (value?.id ?? null)
 }
 
-async function confirmSession(deps: Deps, session: Stripe.Checkout.Session, eventId: string | null): Promise<void> {
+export async function confirmSession(deps: Deps, session: Stripe.Checkout.Session, eventId: string | null): Promise<void> {
   const bookingId = session.metadata?.booking_id
   if (session.mode !== 'payment' || session.payment_status !== 'paid' || !bookingId) return
 
@@ -156,7 +156,7 @@ const refundResults: Record<string, Enums<'refund_status'>> = {
   succeeded: 'succeeded', failed: 'failed', canceled: 'failed',
 }
 
-async function recordRefund(deps: Deps, refund: Stripe.Refund, eventId: string | null): Promise<void> {
+export async function recordRefund(deps: Deps, refund: Stripe.Refund, eventId: string | null): Promise<void> {
   const refundId = refund.metadata?.refund_id
   if (!refundId) return
   await deps.db.rpc('record_refund', {
@@ -169,7 +169,7 @@ async function recordRefund(deps: Deps, refund: Stripe.Refund, eventId: string |
 
 // The idempotency key makes a second attempt return the first refund instead of paying twice.
 // Stripe forgets such keys after some time; then it refuses, and the first refund is looked up.
-async function sendRefund(deps: Deps, refundId: string): Promise<void> {
+export async function sendRefund(deps: Deps, refundId: string): Promise<void> {
   const { data } = await deps.db.from('refunds')
     .select('amount_cents, payments (stripe_payment_intent_id)').eq('id', refundId).single().throwOnError()
   const paymentIntent = data.payments.stripe_payment_intent_id
@@ -209,72 +209,4 @@ export async function cancelBooking(
     }
   }
   return { ok: true }
-}
-
-/** Answers a message from Stripe. Any status other than 200 makes Stripe send it again later. */
-export async function handleWebhook(
-  deps: Deps, secret: string, body: string, signature: string | null,
-): Promise<{ status: number; message: string }> {
-  let event: Stripe.Event
-  try {
-    event = deps.stripe.webhooks.constructEvent(body, signature ?? '', secret) as Stripe.Event
-  } catch {
-    return { status: 400, message: 'Invalid signature' }
-  }
-  if (event.livemode) return { status: 400, message: 'Live events are not accepted' }
-
-  try {
-    switch (event.type) {
-      case 'checkout.session.completed':
-        await confirmSession(deps, event.data.object, event.id)
-        break
-      case 'checkout.session.expired':
-        await deps.db.rpc('expire_checkout', { p_event_id: event.id, p_session_id: event.data.object.id }).throwOnError()
-        break
-      case 'refund.created':
-      case 'refund.updated':
-      case 'refund.failed':
-        await recordRefund(deps, event.data.object, event.id)
-        break
-    }
-    return { status: 200, message: 'OK' }
-  } catch (problem) {
-    console.error(`Could not process ${event.type} ${event.id}`, problem)
-    return { status: 500, message: 'Processing failed' }
-  }
-}
-
-// Catches up when messages were lost: asks Stripe about recent unpaid bookings and open refunds.
-export async function checkPayments(deps: Deps): Promise<{ checked: number; problems: number }> {
-  const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
-  const [{ data: bookings }, { data: refunds }] = await Promise.all([
-    deps.db.from('bookings').select('id, checkout_session_id, payments (id)')
-      .in('status', ['held', 'expired', 'cancelled']).not('checkout_session_id', 'is', null)
-      .gt('created_at', since).throwOnError(),
-    deps.db.from('refunds').select('id, stripe_refund_id').eq('status', 'requested').throwOnError(),
-  ])
-
-  const jobs = [
-    ...bookings.filter((booking) => booking.payments.length === 0).map((booking) => async () => {
-      const session = await deps.stripe.checkout.sessions.retrieve(booking.checkout_session_id as string)
-      await confirmSession(deps, session, null)
-    }),
-    ...refunds.map((refund) => async () => {
-      if (refund.stripe_refund_id) {
-        await recordRefund(deps, await deps.stripe.refunds.retrieve(refund.stripe_refund_id), null)
-      } else {
-        await sendRefund(deps, refund.id)
-      }
-    }),
-  ]
-  let problems = 0
-  for (const job of jobs) {
-    try {
-      await job()
-    } catch (problem) {
-      problems += 1
-      console.error('Payment check failed', problem)
-    }
-  }
-  return { checked: jobs.length, problems }
 }

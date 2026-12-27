@@ -15,6 +15,7 @@ export type Venue = {
   spots: Spot[]
   hours: Tables<'opening_hours'>[]
   closedDays: string[]
+  isMember: boolean
   /** How many days ahead this visitor may book. */
   windowDays: number
 }

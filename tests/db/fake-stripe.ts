@@ -10,6 +10,9 @@ export async function startFakeStripe() {
   const sessions = new Map<string, Session>()
   const refunds = new Map<string, Item>()
   const answers = new Map<string, Item>()
+  const customers = new Map<string, Item>()
+  const subscriptions = new Map<string, Item>()
+  const invoices = new Map<string, Item>()
   let created = 0
   const state = { offline: false, refundStatus: 'succeeded' }
 
@@ -28,6 +31,25 @@ export async function startFakeStripe() {
     if (known) return send(200, known)
 
     const [, , ...path] = (request.url ?? '').split('?')[0]?.split('/') ?? []
+    const query = new URLSearchParams((request.url ?? '').split('?')[1])
+    const list = (items: Iterable<Item>) => send(200, {
+      object: 'list', has_more: false,
+      data: [...items].filter((item) => item.customer === query.get('customer')).reverse(),
+    })
+    if (path[0] === 'customers') {
+      const customer = { id: `cus_${customers.size + 1}_${process.pid}`, object: 'customer' }
+      customers.set(customer.id, customer)
+      answers.set(key, customer)
+      return send(200, customer)
+    }
+    if (path[0] === 'subscriptions') {
+      if (!path[1]) return list(subscriptions.values())
+      const subscription = subscriptions.get(path[1])
+      return subscription ? send(200, subscription) : refuse('No such subscription')
+    }
+    if (path[0] === 'invoices') return list(invoices.values())
+    if (path[0] === 'billing_portal') return send(200, { id: 'bps_1', url: `https://billing.stripe.test/${form.get('customer')}` })
+    if (path[0] === 'checkout' && request.method === 'GET' && !path[2]) return list(sessions.values())
     if (path[0] === 'checkout') {
       if (request.method === 'POST' && !path[2]) {
         created += 1
@@ -39,6 +61,7 @@ export async function startFakeStripe() {
           currency: form.get('line_items[0][price_data][currency]'),
           metadata: { booking_id: form.get('metadata[booking_id]') },
           expires_at: Number(form.get('expires_at')),
+          customer: form.get('customer'), subscription: null,
         }
         sessions.set(id, session)
         answers.set(key, session)
@@ -82,10 +105,35 @@ export async function startFakeStripe() {
     return session
   }
 
+  const inDays = (days: number) => Math.floor(Date.now() / 1000) + days * 86_400
+
+  /** A customer joins on the page of Stripe: the subscription starts and the first invoice is paid. */
+  function join(id: string): Item {
+    const session = sessions.get(id)
+    if (session?.status !== 'open') throw new Error('This payment page is closed')
+    const subscription: Item = {
+      id: `sub_${id}`, object: 'subscription', customer: session.customer, status: 'active',
+      cancel_at: null, cancel_at_period_end: false, items: { data: [{ current_period_end: inDays(30) }] },
+    }
+    subscriptions.set(subscription.id, subscription)
+    Object.assign(session, { status: 'complete', payment_status: 'paid', subscription: subscription.id })
+    return subscription
+  }
+
+  function invoice(subscription: Item, change: object = {}): Item {
+    const created = {
+      id: `in_${invoices.size + 1}_${process.pid}`, object: 'invoice', customer: subscription.customer,
+      status: 'paid', amount_paid: 2900, currency: 'eur', status_transitions: { paid_at: inDays(0) },
+      parent: { subscription_details: { subscription: subscription.id } }, ...change,
+    }
+    invoices.set(created.id, created)
+    return created
+  }
+
   function reset(): void {
-    for (const items of [sessions, refunds, answers]) items.clear()
+    for (const items of [sessions, refunds, answers, customers, subscriptions, invoices]) items.clear()
     Object.assign(state, { offline: false, refundStatus: 'succeeded' })
   }
 
-  return { stripe, sessions, refunds, state, pay, reset, forgetKeys: () => answers.clear(), close: () => server.close() }
+  return { inDays, join, invoice, customers, subscriptions, stripe, sessions, refunds, state, pay, reset, forgetKeys: () => answers.clear(), close: () => server.close() }
 }

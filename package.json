@@ -18,8 +18,10 @@
     "db:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
     "env:local": "node scripts/local-env.ts",
     "stripe:listen": "node --env-file=.env --env-file-if-exists=.env.local scripts/stripe-listen.ts",
+    "stripe:setup": "node --env-file=.env --env-file-if-exists=.env.local scripts/stripe-setup.ts",
     "make-admin": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/make-admin.ts",
     "test": "node --test \"src/**/*.test.ts\"",
+    "check:stripe": "node --env-file=.env --env-file-if-exists=.env.local scripts/test-db.ts tests/stripe/membership.clock.ts",
     "test:db": "node scripts/test-db.ts"
   },
   "dependencies": {

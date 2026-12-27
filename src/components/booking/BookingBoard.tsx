@@ -210,6 +210,13 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
                   </span>
                 </p>
               )}
+              {quote && selected.spot.type !== 'table' && settings.member_discount_percent > 0 && role !== 'admin' && role !== 'viewer' && (
+                <p className="mt-1 text-sm text-slate">
+                  {venue.isMember ? `Your member price, ${settings.member_discount_percent}% off.` : (
+                    <>Members pay {formatMoney(quote.price_cents - Math.round(quote.price_cents * settings.member_discount_percent / 100), quote.currency)}. <Link href="/membership" className="text-link">See membership</Link></>
+                  )}
+                </p>
+              )}
               {(problem ?? code) && <p role="alert" className="mt-2 font-semibold text-brick">{problem ?? messageFor(code)}</p>}
             </div>
 

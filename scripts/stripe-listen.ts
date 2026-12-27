@@ -13,6 +13,8 @@ saveLocalEnv({ STRIPE_WEBHOOK_SECRET: secret })
 
 const events = [
   'checkout.session.completed', 'checkout.session.expired', 'refund.created', 'refund.updated', 'refund.failed',
+  'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted',
+  'customer.subscription.paused', 'customer.subscription.resumed', 'invoice.paid', 'invoice.payment_failed',
 ]
 const listener = spawn(
   program,

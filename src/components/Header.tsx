@@ -17,7 +17,8 @@ export async function Header() {
           </svg>
           Spotly
         </Link>
-        <nav aria-label="Main" className="ml-auto flex items-center gap-5 text-sm">
+        <nav aria-label="Main" className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          {!staff && <Link href="/membership" className="text-link">Membership</Link>}
           {viewer?.role === 'customer' && <Link href="/bookings" className="text-link">My bookings</Link>}
           {staff && <Link href="/admin" className="text-link">Admin</Link>}
           {viewer ? (

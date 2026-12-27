@@ -73,14 +73,14 @@ isOneToOne: false
                   ]
                 },"memberships": {
                   Row: {
-                    "cancel_at_period_end": boolean,"created_at": string,"current_period_end": string,"id": string,"status": string,"stripe_subscription_id": string,"updated_at": string,"user_id": string | null
+                    "created_at": string,"current_period_end": string,"ends_at": string | null,"id": string,"status": string,"stripe_subscription_id": string,"synced_at": string,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_at_period_end"?: boolean,"created_at"?: string,"current_period_end": string,"id"?: string,"status": string,"stripe_subscription_id": string,"updated_at"?: string,"user_id"?: string | null
+                    "created_at"?: string,"current_period_end": string,"ends_at"?: string | null,"id"?: string,"status": string,"stripe_subscription_id": string,"synced_at"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "cancel_at_period_end"?: boolean,"created_at"?: string,"current_period_end"?: string,"id"?: string,"status"?: string,"stripe_subscription_id"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "created_at"?: string,"current_period_end"?: string,"ends_at"?: string | null,"id"?: string,"status"?: string,"stripe_subscription_id"?: string,"synced_at"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -298,14 +298,23 @@ isOneToOne: false
               "currency": string,"discount_cents": number,"price_cents": number
             }[]
                            },
+"record_membership_payment":
+{ Args: { "p_amount_cents": number,"p_currency": string,"p_invoice_id": string,"p_membership_id": string,"p_paid_at": string }; Returns: boolean
+                           },
 "record_refund":
 { Args: { "p_event_id": string,"p_refund_id": string,"p_status": Database["public"]['Enums']["refund_status"],"p_stripe_refund_id": string }; Returns: boolean
                            },
 "release_hold":
 { Args: { "p_booking_id": string,"p_user_id": string }; Returns: boolean
                            },
+"save_stripe_customer":
+{ Args: { "p_customer_id": string,"p_user_id": string }; Returns: string
+                           },
 "set_user_role":
 { Args: { "p_email": string,"p_role": Database["public"]['Enums']["user_role"] }; Returns: boolean
+                           },
+"sync_membership":
+{ Args: { "p_customer_id": string,"p_ends_at": string,"p_event_id": string,"p_event_type": string,"p_period_end": string,"p_status": string,"p_subscription_id": string,"p_synced_at": string }; Returns: string
                            }
           }
           Enums: {

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { checkPayments } from '@/lib/payments'
+import { checkPayments } from '@/lib/stripe-messages'
 import { paymentDeps } from '@/lib/supabase/server'
 
 const hash = (text: string) => createHash('sha256').update(text).digest()
