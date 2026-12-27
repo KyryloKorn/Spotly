@@ -6,6 +6,9 @@ export type Zone = Tables<'zones'>
 export type Settings = Tables<'settings'>
 export type Taken = { spot_id: number; starts_at: string; ends_at: string }
 
+/** A booking of the person who looks at the map. */
+export type OwnBooking = { code: string; spot_id: number; startsAt: string; endsAt: string }
+
 export type Venue = {
   settings: Settings
   zones: Zone[]

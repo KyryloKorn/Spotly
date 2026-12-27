@@ -18,10 +18,11 @@ export async function Header() {
           Spotly
         </Link>
         <nav aria-label="Main" className="ml-auto flex items-center gap-5 text-sm">
+          {viewer?.role === 'customer' && <Link href="/bookings" className="text-link">My bookings</Link>}
           {staff && <Link href="/admin" className="text-link">Admin</Link>}
           {viewer ? (
             <>
-              <span className="max-w-40 truncate text-slate">{viewer.name}</span>
+              <span className="hidden max-w-40 truncate text-slate sm:inline">{viewer.name}</span>
               <SignOutButton />
             </>
           ) : (

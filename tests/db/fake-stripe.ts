@@ -10,6 +10,7 @@ export async function startFakeStripe() {
   const sessions = new Map<string, Session>()
   const refunds = new Map<string, Item>()
   const answers = new Map<string, Item>()
+  let created = 0
   const state = { offline: false, refundStatus: 'succeeded' }
 
   const server = createServer(async (request, response) => {
@@ -29,7 +30,8 @@ export async function startFakeStripe() {
     const [, , ...path] = (request.url ?? '').split('?')[0]?.split('/') ?? []
     if (path[0] === 'checkout') {
       if (request.method === 'POST' && !path[2]) {
-        const id = `cs_test_${sessions.size + 1}_${process.pid}`
+        created += 1
+        const id = `cs_test_${created}_${process.pid}`
         const session: Session = {
           id, object: 'checkout.session', mode: form.get('mode'), status: 'open', payment_status: 'unpaid',
           url: `https://checkout.stripe.test/${id}`, payment_intent: null,
@@ -51,7 +53,10 @@ export async function startFakeStripe() {
       return send(200, session)
     }
     if (path[0] === 'refunds') {
+      if (request.method === 'GET' && !path[1]) return send(200, { object: 'list', data: [...refunds.values()], has_more: false })
       if (request.method === 'GET') return send(200, refunds.get(path[1] ?? ''))
+      const paidBack = [...refunds.values()].some((other) => other.payment_intent === form.get('payment_intent'))
+      if (paidBack) return refuse('This payment has already been refunded')
       const refund = {
         id: `re_${refunds.size + 1}_${process.pid}`, object: 'refund', status: state.refundStatus,
         amount: Number(form.get('amount')), payment_intent: form.get('payment_intent'),
@@ -77,5 +82,10 @@ export async function startFakeStripe() {
     return session
   }
 
-  return { stripe, sessions, refunds, state, pay, close: () => server.close() }
+  function reset(): void {
+    for (const items of [sessions, refunds, answers]) items.clear()
+    Object.assign(state, { offline: false, refundStatus: 'succeeded' })
+  }
+
+  return { stripe, sessions, refunds, state, pay, reset, forgetKeys: () => answers.clear(), close: () => server.close() }
 }

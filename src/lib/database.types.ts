@@ -245,6 +245,11 @@ isOneToOne: false
 "attach_checkout":
 { Args: { "p_booking_id": string,"p_session_id": string }; Returns: boolean
                            },
+"cancel_booking":
+{ Args: { "p_booking_id": string,"p_expect_refund": boolean,"p_user_id": string }; Returns: {
+              "refund_id": string,"refunded": boolean
+            }[]
+                           },
 "confirm_payment":
 { Args: { "p_amount_cents": number,"p_booking_id": string,"p_currency": string,"p_event_id": string,"p_payment_intent_id": string,"p_session_id": string }; Returns: {
               "outcome": string,"refund_id": string

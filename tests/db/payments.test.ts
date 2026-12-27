@@ -1,61 +1,20 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, mock, test } from 'node:test'
-import {
-  cancelCheckout, checkPayments, continueCheckout, handleWebhook, startCheckout, type Deps,
-} from '../../src/lib/payments.ts'
-import { startFakeStripe } from './fake-stripe.ts'
-import { clearData, createCrowd, prague, server, spotId, sql } from './local.ts'
+import { cancelCheckout, checkPayments, continueCheckout, handleWebhook, startCheckout } from '../../src/lib/payments.ts'
+import { count, deliver, deps, fake, message, open, place, runOut, secret, startOver, statusOf } from './checkout.ts'
+import { clearData, sql, prague } from './local.ts'
 
-const secret = 'whsec_only_for_tests'
-const place = { spotId: spotId('Desk 1'), start: prague(3, '12:00'), minutes: 120, guests: 1 }
-const fake = await startFakeStripe()
-const deps: Deps = { stripe: fake.stripe, db: server, siteUrl: 'http://spotly.test' }
 let anna = ''
 let boris = ''
-let events = 0
 
 before(() => mock.method(console, 'error', () => {}))
 beforeEach(() => {
-  clearData()
-  sql(`delete from auth.users where email like 'crowd-%'`)
-  fake.sessions.clear()
-  fake.refunds.clear()
-  Object.assign(fake.state, { offline: false, refundStatus: 'succeeded' })
-  const people = createCrowd(2)
-  anna = people[0] ?? ''
-  boris = people[1] ?? ''
+  [anna, boris] = startOver()
 })
 after(() => {
   clearData()
   fake.close()
 })
-
-function message(type: string, object: unknown, extra: object = {}) {
-  events += 1
-  return JSON.stringify({ id: `evt_${process.pid}_${events}`, object: 'event', type, livemode: false, data: { object }, ...extra })
-}
-
-function deliver(body: string, sign: { secret?: string; timestamp?: number } = {}) {
-  const signature = fake.stripe.webhooks.generateTestHeaderString({ payload: body, secret, ...sign })
-  return handleWebhook(deps, secret, body, signature)
-}
-
-async function open(userId: string, request = place) {
-  const result = await startCheckout(deps, { id: userId }, request)
-  assert.ok(result.ok, JSON.stringify(result))
-  const [id = '', status, session = ''] = sql(
-    `select id, status, checkout_session_id from public.bookings where user_id = '${userId}' order by created_at desc limit 1`,
-  ).split('|')
-  assert.equal(status, 'held')
-  return { id, session, url: result.url }
-}
-
-const statusOf = (id: string) => sql(`select status from public.bookings where id = '${id}'`)
-const count = (table: string) => Number(sql(`select count(*) from public.${table}`))
-const runOut = (id: string) => sql(`
-  update public.bookings set hold_expires_at = now() - interval '1 second' where id = '${id}';
-  select public.expire_holds();
-`)
 
 test('opens a payment page with the price from the database and a deadline', async () => {
   const booking = await open(anna)

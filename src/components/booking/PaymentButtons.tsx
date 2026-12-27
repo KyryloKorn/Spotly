@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
-import { cancelPayment, continuePayment } from '@/app/actions/checkout'
+import { cancelPayment, continuePayment } from '@/app/actions/bookings'
 import { messageFor } from '@/lib/messages'
 
 type Props = {

@@ -167,17 +167,48 @@ async function recordRefund(deps: Deps, refund: Stripe.Refund, eventId: string |
   }).throwOnError()
 }
 
-/** The idempotency key makes a second attempt return the first refund instead of paying twice. */
+// The idempotency key makes a second attempt return the first refund instead of paying twice.
+// Stripe forgets such keys after some time; then it refuses, and the first refund is looked up.
 async function sendRefund(deps: Deps, refundId: string): Promise<void> {
   const { data } = await deps.db.from('refunds')
     .select('amount_cents, payments (stripe_payment_intent_id)').eq('id', refundId).single().throwOnError()
   const paymentIntent = data.payments.stripe_payment_intent_id
   if (!paymentIntent) return
-  const refund = await deps.stripe.refunds.create(
-    { payment_intent: paymentIntent, amount: data.amount_cents, metadata: { refund_id: refundId } },
-    { idempotencyKey: `refund-${refundId}` },
-  )
+  let refund: Stripe.Refund | undefined
+  try {
+    refund = await deps.stripe.refunds.create(
+      { payment_intent: paymentIntent, amount: data.amount_cents, metadata: { refund_id: refundId } },
+      { idempotencyKey: `refund-${refundId}` },
+    )
+  } catch (problem) {
+    if (!(problem instanceof Stripe.errors.StripeInvalidRequestError)) throw problem
+    const { data: sent } = await deps.stripe.refunds.list({ payment_intent: paymentIntent })
+    refund = sent.find((other) => other.metadata?.refund_id === refundId)
+    if (!refund) throw problem
+  }
   await recordRefund(deps, refund, null)
+}
+
+/** The place is free at once. If Stripe does not answer, the refund stays open and is sent later. */
+export async function cancelBooking(
+  deps: Deps, userId: string, bookingId: string, expectRefund: boolean,
+): Promise<Result> {
+  const { data, error } = await deps.db.rpc('cancel_booking', {
+    p_user_id: userId, p_booking_id: bookingId, p_expect_refund: expectRefund,
+  })
+  if (error) {
+    if (error.code === 'P0001') return { ok: false, code: error.message }
+    throw new Error('cancel_booking failed', { cause: error })
+  }
+  const refundId = data[0]?.refund_id
+  if (refundId) {
+    try {
+      await sendRefund(deps, refundId)
+    } catch (problem) {
+      console.error(`Refund ${refundId} could not be sent, it will be tried again`, problem)
+    }
+  }
+  return { ok: true }
 }
 
 /** Answers a message from Stripe. Any status other than 200 makes Stripe send it again later. */

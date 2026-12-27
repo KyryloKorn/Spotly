@@ -5,14 +5,15 @@ import type { Database } from '../../src/lib/database.types.ts'
 
 export type Client = SupabaseClient<Database>
 
+// The second local Supabase from scripts/test-db.ts, never the one with real test accounts.
 const status = JSON.parse(
-  execSync('npx --no-install supabase status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+  execSync('npx --no-install supabase status -o json --workdir .test-stack', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
 ) as Record<string, string>
 
 const url = status.API_URL ?? ''
 const publishableKey = status.PUBLISHABLE_KEY ?? ''
 const secretKey = status.SECRET_KEY ?? ''
-assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):/, 'These tests delete data and may run only on the local database')
+assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):55321$/, 'These tests delete data. Start them with npm run test:db')
 
 function connect(key: string): Client {
   return createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -25,7 +26,7 @@ export const server = connect(secretKey)
 export function sql(query: string): string {
   return execFileSync(
     'docker',
-    ['exec', '-i', 'supabase_db_spotly', 'psql', '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
+    ['exec', '-i', 'supabase_db_spotly-test', 'psql', '-U', 'postgres', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1'],
     { input: query, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] },
   ).trim()
 }

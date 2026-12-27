@@ -1,9 +1,10 @@
 import { BookingBoard } from '@/components/booking/BookingBoard'
 import type { Hold } from '@/components/booking/HoldNotice'
-import { describePeriod, parsePeriod, paymentDeadline } from '@/lib/booking'
+import { describePeriod, paymentDeadline } from '@/lib/booking'
+import { loadBookings } from '@/lib/my-bookings'
 import { getViewer, userClient } from '@/lib/supabase/server'
 import { toMinutes } from '@/lib/time'
-import { fitWish, type Venue } from '@/lib/venue'
+import { fitWish, type OwnBooking, type Venue } from '@/lib/venue'
 
 type Database = Awaited<ReturnType<typeof userClient>>
 
@@ -29,27 +30,25 @@ async function loadVenue(supabase: Database, userId: string | undefined): Promis
   }
 }
 
-async function loadHold(supabase: Database, userId: string, timeZone: string): Promise<Hold | null> {
-  const { data } = await supabase
-    .from('bookings')
-    .select('id, code, spot_id, period, hold_expires_at, spots (name)')
-    .eq('user_id', userId)
-    .eq('status', 'held')
-    .gt('hold_expires_at', new Date().toISOString())
-    .maybeSingle()
-    .throwOnError()
-  if (!data) return null
+/** Bookings of this person that are still ahead: paid ones and the one that waits for payment. */
+async function loadOwn(supabase: Database, userId: string, timeZone: string): Promise<{ own: OwnBooking[]; hold: Hold | null }> {
+  const now = Date.now()
+  const ahead = (await loadBookings(supabase, userId)).filter((booking) => (
+    (booking.status === 'confirmed' || booking.status === 'held') && Date.parse(booking.endsAt) > now
+  ))
+  const held = ahead.find((booking) => booking.status === 'held')
+  if (!held) return { own: ahead, hold: null }
 
-  const period = parsePeriod(data.period)
-  const { date, time } = describePeriod(period, timeZone)
+  const { date, time } = describePeriod(held, timeZone)
   return {
-    id: data.id,
-    code: data.code,
-    spotId: data.spot_id,
-    ...period,
-    title: `${data.spots.name}, ${date} ${time}`,
-    payUntil: paymentDeadline(data.hold_expires_at).toISOString(),
-    expiresAt: data.hold_expires_at,
+    own: ahead,
+    hold: {
+      id: held.id,
+      code: held.code,
+      title: `${held.spots.name}, ${date} ${time}`,
+      payUntil: paymentDeadline(held.hold_expires_at).toISOString(),
+      expiresAt: held.hold_expires_at,
+    },
   }
 }
 
@@ -69,9 +68,9 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
     guests: number('guests'),
   }, venue, now)
 
-  const [taken, hold] = await Promise.all([
+  const [taken, { own, hold }] = await Promise.all([
     supabase.rpc('get_availability', { p_date: wish.date }).throwOnError(),
-    viewer ? loadHold(supabase, viewer.id, venue.settings.time_zone) : null,
+    viewer ? loadOwn(supabase, viewer.id, venue.settings.time_zone) : { own: [], hold: null },
   ])
   const spotId = venue.spots.find((spot) => spot.id === number('spot') && spot.zone_id === wish.zoneId)?.id ?? null
 
@@ -84,6 +83,7 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
         initialSpotId={spotId}
         initialTaken={taken.data}
         loadedAt={now.toISOString()}
+        own={own.map(({ code, spot_id, startsAt, endsAt }) => ({ code, spot_id, startsAt, endsAt }))}
         hold={hold}
         role={viewer?.role ?? null}
       />

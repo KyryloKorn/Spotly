@@ -3,12 +3,12 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
-import { payForPlace } from '@/app/actions/checkout'
+import { payForPlace } from '@/app/actions/bookings'
 import { formatMoney, messageFor } from '@/lib/messages'
 import { formatDate, formatLength, formatTime, isDate } from '@/lib/time'
 import {
   bookingDates, describeSpot, fitWish, lengthChoices, openingHours, startTimes, wishPeriod, zoneLimits,
-  type Taken, type Venue, type Wish,
+  type OwnBooking, type Taken, type Venue, type Wish,
 } from '@/lib/venue'
 import { DayBar } from './DayBar'
 import { FloorMap, type SpotView } from './FloorMap'
@@ -24,6 +24,7 @@ type Props = {
   initialSpotId: number | null
   initialTaken: Taken[]
   loadedAt: string
+  own: OwnBooking[]
   hold: Hold | null
   role: 'customer' | 'viewer' | 'admin' | null
 }
@@ -37,7 +38,7 @@ function searchFor(wish: Wish, spotId: number | null): string {
   return `/?${search}`
 }
 
-export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, loadedAt, hold, role }: Props) {
+export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, loadedAt, own, hold, role }: Props) {
   const router = useRouter()
   const [now, setNow] = useState(() => new Date(loadedAt))
   const [wanted, setWanted] = useState(initialWish)
@@ -72,12 +73,12 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
   useEffect(() => window.history.replaceState(null, '', address), [address])
 
   const period = wishPeriod(wish, settings.time_zone)
+  const ownBooking = (id: number) => period && own.find((booking) => booking.spot_id === id
+    && Date.parse(booking.startsAt) < period.end.getTime() && Date.parse(booking.endsAt) > period.start.getTime())
   const views: SpotView[] = venue.spots
     .filter((spot) => spot.zone_id === wish.zoneId)
     .map((spot) => {
-      const mine = hold !== null && period !== null && hold.spotId === spot.id
-        && Date.parse(hold.startsAt) < period.end.getTime() && Date.parse(hold.endsAt) > period.start.getTime()
-      if (mine) return { spot, state: 'mine', note: 'Yours' }
+      if (ownBooking(spot.id)) return { spot, state: 'mine', note: 'Yours' }
       return { spot, ...describeSpot(spot, wish, period, taken) }
     })
   const selected = views.find((item) => item.spot.id === spotId) ?? null
@@ -184,7 +185,12 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
 
             <div className="mt-4" aria-live="polite">
               {selected.state === 'taken' && <p className="font-semibold">Taken at this time. Try another time or place.</p>}
-              {selected.state === 'mine' && <p className="font-semibold">You are keeping this place.</p>}
+              {selected.state === 'mine' && (
+                <p>
+                  <span className="font-semibold">This is your place.</span>{' '}
+                  <Link href={`/bookings/${ownBooking(selected.spot.id)?.code}`} className="text-link">Open the booking</Link>
+                </p>
+              )}
               {selected.state === 'unsuitable' && (
                 <p className="font-semibold">
                   {!selected.spot.active ? 'This place is closed at the moment.'

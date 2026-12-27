@@ -3,9 +3,6 @@ import { PaymentButtons } from './PaymentButtons'
 export type Hold = {
   id: string
   code: string
-  spotId: number
-  startsAt: string
-  endsAt: string
   title: string
   payUntil: string
   expiresAt: string

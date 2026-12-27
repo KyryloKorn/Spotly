@@ -1,7 +1,7 @@
 'use server'
 
 import { z } from 'zod'
-import { cancelCheckout, continueCheckout, startCheckout, type Checkout, type Result } from '@/lib/payments'
+import { cancelBooking, cancelCheckout, continueCheckout, startCheckout, type Checkout, type Result } from '@/lib/payments'
 import { getViewer, paymentDeps, viewerEmail } from '@/lib/supabase/server'
 
 const placeRequest = z.object({
@@ -32,4 +32,11 @@ export async function cancelPayment(id: string): Promise<Result> {
   if (!viewer) return { ok: false, code: 'signed_out' }
   if (!bookingId.safeParse(id).success) return { ok: false, code: 'bad_request' }
   return cancelCheckout(paymentDeps(), viewer.id, id)
+}
+
+export async function cancelPaidBooking(id: string, expectRefund: boolean): Promise<Result> {
+  const viewer = await getViewer()
+  if (!viewer) return { ok: false, code: 'signed_out' }
+  if (!bookingId.safeParse(id).success || typeof expectRefund !== 'boolean') return { ok: false, code: 'bad_request' }
+  return cancelBooking(paymentDeps(), viewer.id, id, expectRefund)
 }

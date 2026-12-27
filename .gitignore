@@ -12,4 +12,5 @@ next-env.d.ts
 *.log
 supabase/.branches/
 supabase/.temp/
+.test-stack/
 .vercel/
