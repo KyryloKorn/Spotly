@@ -15,6 +15,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
+    "env:local": "node scripts/local-env.ts",
+    "make-admin": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/make-admin.ts",
+    "test": "node --test \"src/**/*.test.ts\"",
     "test:db": "node --test --test-concurrency=1 \"tests/db/*.test.ts\""
   },
   "dependencies": {

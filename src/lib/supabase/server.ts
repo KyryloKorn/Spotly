@@ -1,0 +1,52 @@
+import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
+import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
+import { cache } from 'react'
+import type { Database } from '../database.types'
+import { publicEnv } from '../env'
+
+/** Acts as the person who opened the page, so the access rules of the database apply. */
+export async function userClient() {
+  const store = await cookies()
+  return createServerClient<Database>(publicEnv.supabaseUrl, publicEnv.supabaseKey, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll(list) {
+        try {
+          for (const { name, value, options } of list) store.set(name, value, options)
+        } catch {
+          // Pages cannot set cookies while they render. The proxy has already refreshed the session.
+        }
+      },
+    },
+  })
+}
+
+/** Uses the secret key and may call the functions that change bookings. */
+export function secretClient() {
+  const key = process.env.SUPABASE_SECRET_KEY
+  if (!key) throw new Error('SUPABASE_SECRET_KEY is missing')
+  return createClient<Database>(publicEnv.supabaseUrl, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
+
+export const getViewer = cache(async () => {
+  const supabase = await userClient()
+  const { data } = await supabase.auth.getClaims()
+  if (!data) return null
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id, name, role')
+    .eq('id', data.claims.sub)
+    .maybeSingle()
+  return profile
+})
+
+/** Every admin page calls this. Customers and visitors see "page not found". */
+export async function requireStaff() {
+  const viewer = await getViewer()
+  if (!viewer || viewer.role === 'customer') notFound()
+  return viewer
+}

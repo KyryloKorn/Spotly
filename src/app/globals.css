@@ -1,1 +1,66 @@
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Avenir Next', system-ui, sans-serif;
+  --color-paper: #edf2ef;
+  --color-ink: #12261f;
+  --color-slate: #52635b;
+  --color-fog: #cbd6d0;
+  --color-pine: #0d4f3c;
+  --color-mint: #cdeadb;
+  --color-sun: #ffb81c;
+  --color-brick: #9c3022;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-paper text-ink antialiased;
+  }
+  button:not(:disabled),
+  select,
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-pine);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .field {
+    @apply h-11 w-full rounded-lg border border-slate/50 bg-white px-3 text-base text-ink disabled:bg-paper disabled:text-slate;
+  }
+  .button {
+    @apply inline-flex h-11 items-center justify-center rounded-lg bg-pine px-5 font-semibold text-white transition-colors hover:bg-ink disabled:bg-fog disabled:text-slate;
+  }
+  .button-quiet {
+    @apply inline-flex h-11 items-center justify-center rounded-lg border border-pine px-5 font-semibold text-pine transition-colors hover:bg-mint disabled:border-fog disabled:text-slate;
+  }
+  .text-link {
+    @apply font-semibold text-pine underline underline-offset-4 hover:text-ink;
+  }
+
+  .spot-shape {
+    transition: fill 200ms, stroke 200ms;
+  }
+  .spot:focus {
+    outline: none;
+  }
+  .spot:focus-visible .spot-shape {
+    stroke: var(--color-ink);
+    stroke-width: 7;
+  }
+  .spot[data-state='free']:hover .spot-shape {
+    fill: #a9dcc3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
