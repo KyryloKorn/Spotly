@@ -239,7 +239,18 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_hold":
+            "abandon_hold":
+{ Args: { "p_booking_id": string }; Returns: boolean
+                           },
+"attach_checkout":
+{ Args: { "p_booking_id": string,"p_session_id": string }; Returns: boolean
+                           },
+"confirm_payment":
+{ Args: { "p_amount_cents": number,"p_booking_id": string,"p_currency": string,"p_event_id": string,"p_payment_intent_id": string,"p_session_id": string }; Returns: {
+              "outcome": string,"refund_id": string
+            }[]
+                           },
+"create_hold":
 { Args: { "p_guests": number,"p_minutes": number,"p_spot_id": number,"p_start": string,"p_user_id": string }; Returns: {
               "amount_cents": number,
 "attendance": Database["public"]['Enums']["attendance"] | null,
@@ -266,6 +277,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"expire_checkout":
+{ Args: { "p_event_id": string,"p_session_id": string }; Returns: boolean
+                           },
 "expire_holds":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -278,6 +292,9 @@ isOneToOne: false
 { Args: { "p_guests": number,"p_minutes": number,"p_spot_id": number,"p_start": string }; Returns: {
               "currency": string,"discount_cents": number,"price_cents": number
             }[]
+                           },
+"record_refund":
+{ Args: { "p_event_id": string,"p_refund_id": string,"p_status": Database["public"]['Enums']["refund_status"],"p_stripe_refund_id": string }; Returns: boolean
                            },
 "release_hold":
 { Args: { "p_booking_id": string,"p_user_id": string }; Returns: boolean

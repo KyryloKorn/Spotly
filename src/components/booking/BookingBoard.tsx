@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
-import { holdPlace } from '@/app/actions/holds'
+import { payForPlace } from '@/app/actions/checkout'
 import { formatMoney, messageFor } from '@/lib/messages'
 import { formatDate, formatLength, formatTime, isDate } from '@/lib/time'
 import {
@@ -14,6 +14,7 @@ import { DayBar } from './DayBar'
 import { FloorMap, type SpotView } from './FloorMap'
 import { HoldNotice, type Hold } from './HoldNotice'
 import { SpotList } from './SpotList'
+import { TestCardNote } from './TestCardNote'
 import { useQuote } from './useQuote'
 import { useTaken } from './useTaken'
 
@@ -44,12 +45,24 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
   const [view, setView] = useState<'map' | 'list'>('map')
   const [problem, setProblem] = useState<string>()
   const [pending, startTransition] = useTransition()
+  const [leaving, setLeaving] = useState(false)
   const firstDate = useRef(initialWish.date)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(timer)
   }, [])
+
+  // The Back button of the browser can bring this page back exactly as it was left.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setLeaving(false)
+      router.refresh()
+    }
+    window.addEventListener('pageshow', back)
+    return () => window.removeEventListener('pageshow', back)
+  }, [router])
 
   // Time passes and the venue can change while the page is open, so the wish is fitted every time.
   const wish = fitWish(wanted, venue, now)
@@ -91,12 +104,16 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
     setSpotId(id === spotId ? null : id)
   }
 
-  function book() {
+  function pay() {
     if (!request) return
     startTransition(async () => {
-      const result = await holdPlace(request)
-      setProblem(result.ok ? undefined : messageFor(result.code))
-      if (result.ok) setSpotId(null)
+      const result = await payForPlace(request)
+      if (result.ok) {
+        setLeaving(true)
+        window.location.assign(result.url)
+        return
+      }
+      setProblem(messageFor(result.code))
       void refresh()
       router.refresh()
     })
@@ -105,7 +122,7 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
   return (
     <div className="grid gap-x-10 gap-y-6 xl:grid-cols-[20rem_1fr]">
       <div className="grid content-start gap-6">
-        {hold && <HoldNotice hold={hold} onReleased={refresh} />}
+        {hold && <HoldNotice hold={hold} onCancelled={refresh} />}
 
         <form className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-2" onSubmit={(event) => event.preventDefault()} aria-label="When and how many">
           <label className="grid gap-1.5 font-semibold">
@@ -194,12 +211,16 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialTaken, 
               <Link href={`/sign-in?next=${encodeURIComponent(address)}`} className="button mt-3 w-full">Sign in to book</Link>
             )}
             {request && role === 'customer' && !hold && (
-              <button type="button" onClick={book} disabled={pending || !quote} className="button mt-3 w-full">
-                {pending ? 'Keeping your place…' : 'Keep this place'}
-              </button>
+              <>
+                <button type="button" onClick={pay} disabled={pending || leaving || !quote} className="button mt-3 w-full">
+                  {pending || leaving ? 'Opening the payment page…'
+                    : quote ? `Pay ${formatMoney(quote.price_cents - quote.discount_cents, quote.currency)}` : 'Pay'}
+                </button>
+                <TestCardNote />
+              </>
             )}
             {request && role === 'customer' && hold && (
-              <p className="mt-3 text-slate">You can keep one place at a time. Release the other one first.</p>
+              <p className="mt-3 text-slate">You can book one place at a time. Pay for the other one or cancel it first.</p>
             )}
             {request && (role === 'admin' || role === 'viewer') && (
               <p className="mt-3 text-slate">Staff accounts cannot book.</p>

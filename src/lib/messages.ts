@@ -2,8 +2,11 @@
 const messages: Record<string, string> = {
   spot_taken: 'Someone just took this place. Choose another one or a different time.',
   spot_unavailable: 'This place is closed at the moment.',
-  hold_exists: 'You already have a place waiting for payment. Release it to choose another one.',
+  hold_exists: 'You already have a place waiting for payment. Pay for it or cancel it first.',
   not_allowed: 'Only customer accounts can book.',
+  hold_expired: 'The time to pay is over. Choose the place again.',
+  payment_unavailable: 'The payment page did not open. Nothing was charged. Try again in a moment.',
+  already_paid: 'This booking is already paid.',
   signed_out: 'Your session has ended. Sign in and try again.',
   in_the_past: 'This time has already passed.',
   too_far_ahead: 'This date is too far ahead.',

@@ -1,7 +1,8 @@
 import { BookingBoard } from '@/components/booking/BookingBoard'
 import type { Hold } from '@/components/booking/HoldNotice'
+import { describePeriod, parsePeriod, paymentDeadline } from '@/lib/booking'
 import { getViewer, userClient } from '@/lib/supabase/server'
-import { formatDate, formatTime, localTime, toMinutes } from '@/lib/time'
+import { toMinutes } from '@/lib/time'
 import { fitWish, type Venue } from '@/lib/venue'
 
 type Database = Awaited<ReturnType<typeof userClient>>
@@ -31,7 +32,7 @@ async function loadVenue(supabase: Database, userId: string | undefined): Promis
 async function loadHold(supabase: Database, userId: string, timeZone: string): Promise<Hold | null> {
   const { data } = await supabase
     .from('bookings')
-    .select('id, spot_id, period, hold_expires_at, spots (name)')
+    .select('id, code, spot_id, period, hold_expires_at, spots (name)')
     .eq('user_id', userId)
     .eq('status', 'held')
     .gt('hold_expires_at', new Date().toISOString())
@@ -39,19 +40,15 @@ async function loadHold(supabase: Database, userId: string, timeZone: string): P
     .throwOnError()
   if (!data) return null
 
-  // Postgres writes a range as ["2027-01-05 11:00:00+00","2027-01-05 12:00:00+00")
-  const [startsAt = '', endsAt = ''] = String(data.period).slice(1, -1).split(',').map((text) => (
-    new Date(text.replaceAll('"', '').replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')).toISOString()
-  ))
-  const start = localTime(new Date(startsAt), timeZone)
-  const end = localTime(new Date(endsAt), timeZone)
+  const period = parsePeriod(data.period)
+  const { date, time } = describePeriod(period, timeZone)
   return {
     id: data.id,
+    code: data.code,
     spotId: data.spot_id,
-    startsAt,
-    endsAt,
-    title: `${data.spots.name}, ${formatDate(start.date)} ${formatTime(start.minutes)}–${formatTime(end.minutes)}`,
-    until: formatTime(localTime(new Date(data.hold_expires_at), timeZone).minutes),
+    ...period,
+    title: `${data.spots.name}, ${date} ${time}`,
+    payUntil: paymentDeadline(data.hold_expires_at).toISOString(),
     expiresAt: data.hold_expires_at,
   }
 }

@@ -5,6 +5,8 @@ import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import type { Database } from '../database.types'
 import { publicEnv } from '../env'
+import type { Deps } from '../payments'
+import { stripeClient } from '../stripe'
 
 /** Acts as the person who opened the page, so the access rules of the database apply. */
 export async function userClient() {
@@ -30,6 +32,18 @@ export function secretClient() {
   return createClient<Database>(publicEnv.supabaseUrl, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+}
+
+export function paymentDeps(): Deps {
+  const siteUrl = process.env.SITE_URL
+  if (!siteUrl) throw new Error('SITE_URL is missing')
+  return { stripe: stripeClient(), db: secretClient(), siteUrl: siteUrl.replace(/\/+$/, '') }
+}
+
+export async function viewerEmail(): Promise<string | undefined> {
+  const supabase = await userClient()
+  const { data } = await supabase.auth.getClaims()
+  return data?.claims.email || undefined
 }
 
 export const getViewer = cache(async () => {
