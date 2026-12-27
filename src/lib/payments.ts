@@ -189,18 +189,19 @@ export async function sendRefund(deps: Deps, refundId: string): Promise<void> {
   await recordRefund(deps, refund, null)
 }
 
+type Answer<Data> = { data: Data; error: null } | { data: null; error: { code: string; message: string } }
+
+/** Turns a refusal of the database into a code for the visitor. Anything else is a real error. */
+export function toResult({ error }: { error: { code: string; message: string } | null }): Result {
+  if (!error) return { ok: true }
+  if (error.code === 'P0001') return { ok: false, code: error.message }
+  throw new Error('The database did not accept the change', { cause: error })
+}
+
 /** The place is free at once. If Stripe does not answer, the refund stays open and is sent later. */
-export async function cancelBooking(
-  deps: Deps, userId: string, bookingId: string, expectRefund: boolean,
-): Promise<Result> {
-  const { data, error } = await deps.db.rpc('cancel_booking', {
-    p_user_id: userId, p_booking_id: bookingId, p_expect_refund: expectRefund,
-  })
-  if (error) {
-    if (error.code === 'P0001') return { ok: false, code: error.message }
-    throw new Error('cancel_booking failed', { cause: error })
-  }
-  const refundId = data[0]?.refund_id
+async function finishCancelling(deps: Deps, answer: Answer<{ refund_id: string }[]>): Promise<Result> {
+  if (answer.error) return toResult(answer)
+  const refundId = answer.data[0]?.refund_id
   if (refundId) {
     try {
       await sendRefund(deps, refundId)
@@ -209,4 +210,17 @@ export async function cancelBooking(
     }
   }
   return { ok: true }
+}
+
+export async function cancelBooking(
+  deps: Deps, userId: string, bookingId: string, expectRefund: boolean,
+): Promise<Result> {
+  return finishCancelling(deps, await deps.db.rpc('cancel_booking', {
+    p_user_id: userId, p_booking_id: bookingId, p_expect_refund: expectRefund,
+  }))
+}
+
+/** Always returns the whole amount, no matter how late it is. */
+export async function cancelAsAdmin(deps: Deps, adminId: string, bookingId: string): Promise<Result> {
+  return finishCancelling(deps, await deps.db.rpc('admin_cancel_booking', { p_admin_id: adminId, p_booking_id: bookingId }))
 }

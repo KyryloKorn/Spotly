@@ -57,6 +57,20 @@ test('staff sees everything, and nobody sees Stripe numbers of customers', async
   }
 })
 
+test('the reports follow the same access rules', async () => {
+  for (const client of [viewer, admin]) {
+    assert.equal((await client.rpc('search_bookings')).data?.length, 2)
+    assert.equal((await client.rpc('payment_totals')).data?.[0]?.payments, 2)
+    assert.equal((await client.rpc('get_overview')).error, null)
+  }
+  assert.deepEqual((await anna.rpc('search_bookings').select('user_id')).data, [{ user_id: annaId }])
+  assert.deepEqual((await anna.rpc('payment_totals')).data, [{ payments: 1, paid_cents: 400, refunded_cents: 400 }])
+  assert.equal((await anna.rpc('get_overview')).error?.message, 'not_allowed')
+  for (const name of ['search_bookings', 'search_payments', 'payment_totals', 'get_overview', 'get_problems'] as const) {
+    assert.equal((await visitor.rpc(name)).error?.code, '42501', name)
+  }
+})
+
 test('a visitor without an account sees the venue and nothing personal', async () => {
   assert.equal((await visitor.from('spots').select('id')).data?.length, 27)
   for (const name of [...personal, 'profiles', 'activity_log', 'stripe_events'] as const) {
@@ -94,7 +108,7 @@ test('staff accounts cannot book', async () => {
   assert.equal(error?.message, 'not_allowed')
 })
 
-test('only the two harmless functions are open to browsers', () => {
+test('browsers can call only harmless functions, and reports only after signing in', () => {
   const open = (role: string) => sql(`
     select string_agg(p.oid::regprocedure::text, ', ' order by p.proname)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -103,7 +117,11 @@ test('only the two harmless functions are open to browsers', () => {
   `)
   const harmless = 'get_availability(date), quote_booking(integer,timestamp with time zone,integer,integer)'
   assert.equal(open('anon'), harmless)
-  assert.equal(open('authenticated'), harmless.replace('date), ', 'date), private.is_staff(), '))
+  assert.equal(open('authenticated'), [
+    'get_availability(date)', 'get_overview()', 'get_problems()', 'private.is_staff()',
+    'payment_totals(text,payment_kind,date,date,boolean)', 'quote_booking(integer,timestamp with time zone,integer,integer)',
+    'search_bookings(text,text)', 'search_payments(text,payment_kind,date,date,boolean)',
+  ].join(', '))
 })
 
 test('every table has access rules turned on', () => {

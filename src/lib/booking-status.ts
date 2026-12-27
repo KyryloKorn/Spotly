@@ -1,6 +1,11 @@
 import type { Enums } from './database.types.ts'
 
-type Refund = { status: Enums<'refund_status'>; reason: Enums<'refund_reason'> }
+type Refund = {
+  status: Enums<'refund_status'>
+  reason: Enums<'refund_reason'>
+  /** When a failed refund was returned in another way. */
+  settled_at: string | null
+}
 
 export type BookingFacts = {
   status: Enums<'booking_status'>
@@ -21,8 +26,9 @@ export type BookingView = {
 
 const bankTime = 'Banks usually need 5 to 10 days to show it.'
 
-function refundNote({ status, reason }: Refund, amount: string): string {
+function refundNote({ status, reason, settled_at: settledAt }: Refund, amount: string): string {
   const start = reason === 'late_payment' ? 'Your payment arrived after the place was given to someone else. ' : ''
+  if (settledAt) return `${start}We returned ${amount} to you in another way.`
   if (status === 'failed') return `${start}The refund of ${amount} did not go through. We will contact you about the money.`
   if (status === 'requested') return `${start}The refund of ${amount} is on its way.`
   return `${start}We returned ${amount} to your card. ${bankTime}`
@@ -55,7 +61,7 @@ export function describeBooking(facts: BookingFacts, amount: string, now: Date):
   const refundLabels = { requested: 'Refund on its way', succeeded: 'Refunded', failed: 'Refund failed' }
   return {
     title: payment.refund.reason === 'late_payment' ? 'This place was already taken' : 'Booking cancelled',
-    label: refundLabels[payment.refund.status], tone: 'over', upcoming: false,
+    label: payment.refund.settled_at ? 'Refunded' : refundLabels[payment.refund.status], tone: 'over', upcoming: false,
     note: refundNote(payment.refund, amount),
   }
 }

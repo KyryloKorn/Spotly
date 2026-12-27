@@ -22,16 +22,17 @@ test('money is mentioned only as it really moved', () => {
   }
   assert.match(describe({ status: 'cancelled', payment: paid }).note ?? '', /€10 was not returned/)
 
-  const refund = (status: 'requested' | 'succeeded' | 'failed') => describe({
-    status: 'cancelled', payment: { refund: { status, reason: 'customer_cancelled' } },
+  const refund = (status: 'requested' | 'succeeded' | 'failed', settledAt: string | null = null) => describe({
+    status: 'cancelled', payment: { refund: { status, reason: 'customer_cancelled', settled_at: settledAt } },
   })
   assert.match(refund('requested').note ?? '', /on its way/)
   assert.match(refund('succeeded').note ?? '', /We returned €10/)
   assert.match(refund('failed').note ?? '', /did not go through/)
+  assert.match(refund('failed', '2027-01-06T12:00:00Z').note ?? '', /in another way/)
 })
 
 test('a payment that came too late is explained', () => {
-  const view = describe({ status: 'expired', payment: { refund: { status: 'succeeded', reason: 'late_payment' } } })
+  const view = describe({ status: 'expired', payment: { refund: { status: 'succeeded', reason: 'late_payment', settled_at: null } } })
   assert.equal(view.title, 'This place was already taken')
   assert.match(view.note ?? '', /someone else.*returned €10/)
 })

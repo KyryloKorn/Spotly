@@ -117,7 +117,7 @@ test('the list shows own bookings, without attempts that were never paid', async
   const bookings = await loadBookings(db, eva.id)
   assert.deepEqual(bookings.map(({ id }) => id), [waiting.id, cancelled.id, paid.id])
   assert.deepEqual(bookings.map(({ payment }) => payment), [
-    null, { refund: { status: 'succeeded', reason: 'customer_cancelled' } }, { refund: null },
+    null, { refund: { status: 'succeeded', reason: 'customer_cancelled', settled_at: null } }, { refund: null },
   ])
   assert.equal(bookings[2]?.startsAt, place.start)
 

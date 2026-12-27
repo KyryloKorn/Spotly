@@ -19,7 +19,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
 
   const [booking, { data: settings }] = await Promise.all([
     loadBooking(supabase, code),
-    supabase.from('settings').select('time_zone, cancel_hours').single().throwOnError(),
+    supabase.from('settings').select('time_zone').single().throwOnError(),
   ])
   if (!booking) notFound()
 
@@ -32,7 +32,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
   // The customer came back from Stripe, but its message has not arrived yet.
   const confirming = booking.status === 'held' && paid === '1'
 
-  const deadline = cancelDeadline(booking.startsAt, settings.cancel_hours)
+  const deadline = cancelDeadline(booking.startsAt, booking.cancel_hours)
   const deadlineHere = localTime(deadline, settings.time_zone)
 
   return (
@@ -78,7 +78,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
       )}
       {active && mine && Date.parse(booking.startsAt) > now.getTime() && (
         <CancelBooking
-          bookingId={booking.id} amount={amount} hours={settings.cancel_hours}
+          bookingId={booking.id} amount={amount} hours={booking.cancel_hours}
           refund={deadline > now} deadline={`${formatDate(deadlineHere.date)}, ${formatTime(deadlineHere.minutes)}`}
         />
       )}

@@ -14,6 +14,14 @@ const messages: Record<string, string> = {
   already_member: 'You already have a membership.',
   no_membership: 'There is no membership to manage yet.',
   portal_unavailable: 'The page of Stripe did not open. Try again in a moment.',
+  admins_only: 'Only administrators can change this.',
+  already_over: 'This visit is already over, so it cannot be cancelled.',
+  too_early: 'It is too early for that. Try again when the visit starts.',
+  refund_not_failed: 'This refund does not need you any more.',
+  name_taken: 'Another place already has this name.',
+  member_window_too_short: 'Members must be able to book at least as far ahead as everyone else.',
+  bad_request: 'Some of the values are not possible. Check them and save again.',
+  stripe_unavailable: 'Stripe did not answer. Try again in a moment.',
   signed_out: 'Your session has ended. Sign in and try again.',
   in_the_past: 'This time has already passed.',
   too_far_ahead: 'This date is too far ahead.',
@@ -25,6 +33,12 @@ const messages: Record<string, string> = {
 
 export function messageFor(code: string | undefined): string {
   return messages[code ?? ''] ?? 'That did not work. Check your connection and try again.'
+}
+
+/** Reads an amount typed by a person, such as 4.50 or 4,5. */
+export function toCents(text: string): number | null {
+  const match = /^(\d{1,5})(?:[.,](\d{1,2}))?$/.exec(text.trim())
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null
 }
 
 export function formatMoney(cents: number, currency: string): string {

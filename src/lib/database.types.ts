@@ -27,14 +27,14 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "amount_cents": number,"attendance": Database["public"]['Enums']["attendance"] | null,"cancelled_at": string | null,"cancelled_by": string | null,"checkout_session_id": string | null,"code": string,"confirmed_at": string | null,"created_at": string,"currency": string,"discount_cents": number,"guests": number,"hold_expires_at": string,"id": string,"period": unknown,"price_cents": number,"spot_id": number,"status": Database["public"]['Enums']["booking_status"],"user_id": string | null
+                    "amount_cents": number,"attendance": Database["public"]['Enums']["attendance"] | null,"cancel_hours": number,"cancelled_at": string | null,"cancelled_by": string | null,"checkout_session_id": string | null,"code": string,"confirmed_at": string | null,"created_at": string,"currency": string,"discount_cents": number,"guests": number,"hold_expires_at": string,"id": string,"period": unknown,"price_cents": number,"spot_id": number,"status": Database["public"]['Enums']["booking_status"],"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents"?: never,"attendance"?: Database["public"]['Enums']["attendance"] | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"checkout_session_id"?: string | null,"code"?: string,"confirmed_at"?: string | null,"created_at"?: string,"currency": string,"discount_cents"?: number,"guests": number,"hold_expires_at": string,"id"?: string,"period": unknown,"price_cents": number,"spot_id": number,"status"?: Database["public"]['Enums']["booking_status"],"user_id"?: string | null
+                    "amount_cents"?: never,"attendance"?: Database["public"]['Enums']["attendance"] | null,"cancel_hours"?: number,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"checkout_session_id"?: string | null,"code"?: string,"confirmed_at"?: string | null,"created_at"?: string,"currency": string,"discount_cents"?: number,"guests": number,"hold_expires_at": string,"id"?: string,"period": unknown,"price_cents": number,"spot_id": number,"status"?: Database["public"]['Enums']["booking_status"],"user_id"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: never,"attendance"?: Database["public"]['Enums']["attendance"] | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"checkout_session_id"?: string | null,"code"?: string,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"discount_cents"?: number,"guests"?: number,"hold_expires_at"?: string,"id"?: string,"period"?: unknown,"price_cents"?: number,"spot_id"?: number,"status"?: Database["public"]['Enums']["booking_status"],"user_id"?: string | null
+                    "amount_cents"?: never,"attendance"?: Database["public"]['Enums']["attendance"] | null,"cancel_hours"?: number,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"checkout_session_id"?: string | null,"code"?: string,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"discount_cents"?: number,"guests"?: number,"hold_expires_at"?: string,"id"?: string,"period"?: unknown,"price_cents"?: number,"spot_id"?: number,"status"?: Database["public"]['Enums']["booking_status"],"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -153,14 +153,14 @@ isOneToOne: false
                   ]
                 },"refunds": {
                   Row: {
-                    "amount_cents": number,"created_at": string,"id": string,"payment_id": string,"reason": Database["public"]['Enums']["refund_reason"],"status": Database["public"]['Enums']["refund_status"],"stripe_refund_id": string | null,"updated_at": string
+                    "amount_cents": number,"created_at": string,"id": string,"is_returned": boolean,"payment_id": string,"reason": Database["public"]['Enums']["refund_reason"],"settled_at": string | null,"status": Database["public"]['Enums']["refund_status"],"stripe_refund_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"created_at"?: string,"id"?: string,"payment_id": string,"reason": Database["public"]['Enums']["refund_reason"],"status"?: Database["public"]['Enums']["refund_status"],"stripe_refund_id"?: string | null,"updated_at"?: string
+                    "amount_cents": number,"created_at"?: string,"id"?: string,"is_returned"?: never,"payment_id": string,"reason": Database["public"]['Enums']["refund_reason"],"settled_at"?: string | null,"status"?: Database["public"]['Enums']["refund_status"],"stripe_refund_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "amount_cents"?: number,"created_at"?: string,"id"?: string,"payment_id"?: string,"reason"?: Database["public"]['Enums']["refund_reason"],"status"?: Database["public"]['Enums']["refund_status"],"stripe_refund_id"?: string | null,"updated_at"?: string
+                    "amount_cents"?: number,"created_at"?: string,"id"?: string,"is_returned"?: never,"payment_id"?: string,"reason"?: Database["public"]['Enums']["refund_reason"],"settled_at"?: string | null,"status"?: Database["public"]['Enums']["refund_status"],"stripe_refund_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -242,6 +242,11 @@ isOneToOne: false
             "abandon_hold":
 { Args: { "p_booking_id": string }; Returns: boolean
                            },
+"admin_cancel_booking":
+{ Args: { "p_admin_id": string,"p_booking_id": string }; Returns: {
+              "refund_id": string,"refunded": boolean
+            }[]
+                           },
 "attach_checkout":
 { Args: { "p_booking_id": string,"p_session_id": string }; Returns: boolean
                            },
@@ -259,6 +264,7 @@ isOneToOne: false
 { Args: { "p_guests": number,"p_minutes": number,"p_spot_id": number,"p_start": string,"p_user_id": string }; Returns: {
               "amount_cents": number,
 "attendance": Database["public"]['Enums']["attendance"] | null,
+"cancel_hours": number,
 "cancelled_at": string | null,
 "cancelled_by": string | null,
 "checkout_session_id": string | null,
@@ -293,6 +299,19 @@ isOneToOne: false
               "ends_at": string,"spot_id": number,"starts_at": string
             }[]
                            },
+"get_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_problems":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "amount_cents": number,"booking_code": string,"currency": string,"detail": string,"kind": string,"person": string,"refund_id": string,"since": string,"spot": string
+            }[]
+                           },
+"payment_totals":
+{ Args: { "p_from"?: string,"p_kind"?: Database["public"]['Enums']["payment_kind"],"p_refunded"?: boolean,"p_search"?: string,"p_to"?: string }; Returns: {
+              "paid_cents": number,"payments": number,"refunded_cents": number
+            }[]
+                           },
 "quote_booking":
 { Args: { "p_guests": number,"p_minutes": number,"p_spot_id": number,"p_start": string }; Returns: {
               "currency": string,"discount_cents": number,"price_cents": number
@@ -304,17 +323,86 @@ isOneToOne: false
 "record_refund":
 { Args: { "p_event_id": string,"p_refund_id": string,"p_status": Database["public"]['Enums']["refund_status"],"p_stripe_refund_id": string }; Returns: boolean
                            },
+"record_stripe_check":
+{ Args: { "p_admin_id": string,"p_result": Json }; Returns: undefined
+                           },
 "release_hold":
 { Args: { "p_booking_id": string,"p_user_id": string }; Returns: boolean
                            },
 "save_stripe_customer":
 { Args: { "p_customer_id": string,"p_user_id": string }; Returns: string
                            },
+"search_bookings":
+{ Args: { "p_search"?: string,"p_state"?: string }; Returns: {
+              "amount_cents": number,
+"attendance": Database["public"]['Enums']["attendance"] | null,
+"cancel_hours": number,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
+"checkout_session_id": string | null,
+"code": string,
+"confirmed_at": string | null,
+"created_at": string,
+"currency": string,
+"discount_cents": number,
+"guests": number,
+"hold_expires_at": string,
+"id": string,
+"period": unknown,
+"price_cents": number,
+"spot_id": number,
+"status": Database["public"]['Enums']["booking_status"],
+"user_id": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "bookings"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"search_payments":
+{ Args: { "p_from"?: string,"p_kind"?: Database["public"]['Enums']["payment_kind"],"p_refunded"?: boolean,"p_search"?: string,"p_to"?: string }; Returns: {
+              "amount_cents": number,
+"booking_id": string | null,
+"currency": string,
+"id": string,
+"is_demo": boolean,
+"kind": Database["public"]['Enums']["payment_kind"],
+"membership_id": string | null,
+"paid_at": string,
+"stripe_invoice_id": string | null,
+"stripe_payment_intent_id": string | null,
+"user_id": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "payments"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"set_attendance":
+{ Args: { "p_admin_id": string,"p_attendance": Database["public"]['Enums']["attendance"],"p_booking_id": string }; Returns: undefined
+                           },
+"set_closed_day":
+{ Args: { "p_admin_id": string,"p_closed": boolean,"p_day": string,"p_reason": string }; Returns: undefined
+                           },
 "set_user_role":
 { Args: { "p_email": string,"p_role": Database["public"]['Enums']["user_role"] }; Returns: boolean
                            },
+"settle_refund":
+{ Args: { "p_admin_id": string,"p_refund_id": string }; Returns: undefined
+                           },
 "sync_membership":
 { Args: { "p_customer_id": string,"p_ends_at": string,"p_event_id": string,"p_event_type": string,"p_period_end": string,"p_status": string,"p_subscription_id": string,"p_synced_at": string }; Returns: string
+                           },
+"update_opening_hours":
+{ Args: { "p_admin_id": string,"p_hours": Json }; Returns: undefined
+                           },
+"update_settings":
+{ Args: { "p_admin_id": string,"p_booking_window_days": number,"p_cancel_hours": number,"p_member_discount_percent": number,"p_member_window_days": number }; Returns: undefined
+                           },
+"update_spot":
+{ Args: { "p_active": boolean,"p_admin_id": string,"p_name": string,"p_price_cents": number,"p_seats": number,"p_spot_id": number }; Returns: undefined
                            }
           }
           Enums: {

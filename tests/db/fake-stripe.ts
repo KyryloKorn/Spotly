@@ -13,8 +13,28 @@ export async function startFakeStripe() {
   const customers = new Map<string, Item>()
   const subscriptions = new Map<string, Item>()
   const invoices = new Map<string, Item>()
+  const foreign: Item[] = []
   let created = 0
   const state = { offline: false, refundStatus: 'succeeded' }
+
+  /** Every successful payment, with the money that went back. */
+  function intents(): Item[] {
+    const intent = (id: string, amount: unknown, more: object): Item => ({
+      id, object: 'payment_intent', status: 'succeeded', amount_received: amount, created: inDays(0), metadata: {},
+      latest_charge: {
+        amount_refunded: [...refunds.values()].filter((refund) => refund.payment_intent === id && refund.status !== 'failed')
+          .reduce((total, refund) => total + Number(refund.amount), 0),
+      },
+      ...more,
+    })
+    return [
+      ...[...sessions.values()].filter(({ payment_intent }) => payment_intent)
+        .map((session) => intent(String(session.payment_intent), session.amount_total, { metadata: session.metadata })),
+      ...[...invoices.values()].filter(({ status }) => status === 'paid')
+        .map((invoice) => intent(`pi_${invoice.id}`, invoice.amount_paid, { customer: invoice.customer })),
+      ...foreign.map(({ id, amount }) => intent(id, amount, {})),
+    ]
+  }
 
   const server = createServer(async (request, response) => {
     let text = ''
@@ -46,6 +66,12 @@ export async function startFakeStripe() {
       if (!path[1]) return list(subscriptions.values())
       const subscription = subscriptions.get(path[1])
       return subscription ? send(200, subscription) : refuse('No such subscription')
+    }
+    if (path[0] === 'payment_intents') return send(200, { object: 'list', has_more: false, data: intents() })
+    if (path[0] === 'invoice_payments') {
+      const data = [...invoices.values()].filter(({ status }) => status === 'paid')
+        .map(({ id }) => ({ id: `inpay_${id}`, invoice: id, payment: { payment_intent: `pi_${id}` } }))
+      return send(200, { object: 'list', has_more: false, data })
     }
     if (path[0] === 'invoices') return list(invoices.values())
     if (path[0] === 'billing_portal') return send(200, { id: 'bps_1', url: `https://billing.stripe.test/${form.get('customer')}` })
@@ -132,8 +158,9 @@ export async function startFakeStripe() {
 
   function reset(): void {
     for (const items of [sessions, refunds, answers, customers, subscriptions, invoices]) items.clear()
+    foreign.length = 0
     Object.assign(state, { offline: false, refundStatus: 'succeeded' })
   }
 
-  return { inDays, join, invoice, customers, subscriptions, stripe, sessions, refunds, state, pay, reset, forgetKeys: () => answers.clear(), close: () => server.close() }
+  return { foreign, inDays, join, invoice, customers, subscriptions, stripe, sessions, refunds, state, pay, reset, forgetKeys: () => answers.clear(), close: () => server.close() }
 }

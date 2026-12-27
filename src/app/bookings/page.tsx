@@ -1,18 +1,13 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { StatusBadge } from '@/components/StatusBadge'
 import { describePeriod } from '@/lib/booking'
-import { describeBooking, type BookingView } from '@/lib/booking-status'
+import { describeBooking } from '@/lib/booking-status'
 import { formatMoney } from '@/lib/messages'
 import { loadBookings } from '@/lib/my-bookings'
 import { getViewer, userClient } from '@/lib/supabase/server'
 
 export const metadata = { title: 'My bookings' }
-
-const badges: Record<BookingView['tone'], string> = {
-  good: 'bg-pine text-white',
-  waiting: 'bg-sun text-ink',
-  over: 'bg-fog text-ink',
-}
 
 export default async function BookingsPage() {
   const viewer = await getViewer()
@@ -47,9 +42,9 @@ export default async function BookingsPage() {
             <span className="font-semibold">{date}, {time}</span>
             <span className="col-start-1 text-slate sm:col-start-auto">{booking.spots.name}, {booking.spots.zones.name}</span>
             <span className="col-start-1 tabular-nums sm:col-start-auto sm:text-right">{amount}</span>
-            <span className={`col-start-2 row-span-3 row-start-1 rounded-full px-3 py-1 text-center text-sm font-semibold sm:col-start-auto sm:row-span-1 ${badges[view.tone]}`}>
+            <StatusBadge tone={view.tone} className="col-start-2 row-span-3 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto">
               {view.label}
-            </span>
+            </StatusBadge>
           </Link>
         </li>
       ))}

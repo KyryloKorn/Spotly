@@ -63,3 +63,17 @@ export function formatDate(date: string): string {
     timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short',
   })
 }
+
+/** Turns 2027-01 into Jan 2027. */
+export function formatMonth(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'short', year: 'numeric' })
+}
+
+export function lastDayOfMonth(month: string): string {
+  const [year = 0, number = 0] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10)
+}
+
+export function formatMoment(moment: string, timeZone: string): string {
+  return new Date(moment).toLocaleString('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
