@@ -51,15 +51,16 @@ type Props = {
   views: SpotView[]
   selectedId: number | null
   onSelect: (id: number) => void
+  className: string
 }
 
-export function FloorMap({ zone, views, selectedId, onSelect }: Props) {
+export function FloorMap({ zone, views, selectedId, onSelect, className }: Props) {
   const spots = views.map((view) => view.spot)
 
   return (
     <svg
       viewBox={`-8 -8 ${zone.map_width + 16} ${zone.map_height + 16}`}
-      className="w-full min-w-[46rem] select-none"
+      className={`select-none ${className}`}
       role="group"
       aria-label={`Map of the ${zone.name} zone`}
     >

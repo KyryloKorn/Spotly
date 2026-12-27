@@ -1,4 +1,4 @@
-export const chartColors = { first: '#17805f', second: '#c98500', grid: '#cbd6d0', text: '#52635b', hover: '#edf2ef' }
+export const chartColors = { first: '#17805f', second: '#c98500', grid: '#e0dcd2', text: '#575f5a', hover: '#f7f5f0' }
 
 /** Round numbers for the axis, from zero to just above the highest value. */
 export function axisTicks(highest: number): number[] {

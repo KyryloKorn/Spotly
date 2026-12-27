@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bookingDates, describeSpot, fitWish, lengthChoices, startTimes, wishPeriod, type Spot, type Venue, type Wish } from './venue.ts'
+import {
+  bookingDates, describeSpot, fitWish, freeUntil, lengthChoices, matchesFilters, readFilters, recommend, startTimes, wishPeriod,
+  type Spot, type Venue, type Wish,
+} from './venue.ts'
 
 const timeZone = 'Europe/Prague'
 
 function spot(id: number, zone_id: number, seats: number, min_minutes: number, max_minutes: number): Spot {
   return {
     id, zone_id, seats, min_minutes, max_minutes, name: `Place ${id}`, type: 'table', price_type: 'fixed',
-    price_cents: 1000, shape: 'rect', x: 0, y: 0, width: 10, height: 10, active: true,
+    price_cents: 1000, shape: 'rect', x: 0, y: 0, width: 10, height: 10, active: true, features: [],
   }
 }
 
@@ -88,4 +91,34 @@ test('tells free, taken and unsuitable places apart', () => {
   assert.equal(describeSpot({ ...table, active: false }, wish, period, []).state, 'unsuitable')
   assert.equal(describeSpot(table, { ...wish, minutes: 60 }, period, []).note, 'Other length')
   assert.equal(describeSpot(table, { ...wish, start: null }, null, []).state, 'unsuitable')
+})
+
+test('filters keep only places that offer everything asked for', () => {
+  const place: Spot = { ...spot(1, 1, 6, 90, 180), features: ['window', 'power'] }
+  assert.equal(matchesFilters(place, []), true)
+  assert.equal(matchesFilters(place, ['window', 'power', 'group']), true)
+  assert.equal(matchesFilters(place, ['window', 'quiet']), false)
+  assert.equal(matchesFilters({ ...place, seats: 4 }, ['group']), false)
+  assert.deepEqual(readFilters('quiet,odd,window,quiet'), ['window', 'quiet'])
+  assert.deepEqual(readFilters(undefined), [])
+})
+
+test('the smallest place that fits comes first', () => {
+  const places = [
+    spot(1, 1, 8, 90, 180), spot(2, 1, 4, 90, 180), { ...spot(3, 1, 4, 90, 180), features: ['window' as const] }, spot(4, 1, 2, 90, 180),
+  ]
+  assert.deepEqual(recommend(places).map(({ id }) => id), [4, 3, 2, 1])
+})
+
+test('says until when a place stays free', () => {
+  const wish: Wish = { zoneId: 1, date: '2027-01-07', start: 720, minutes: 90, guests: 2 }
+  const period = wishPeriod(wish, timeZone)
+  assert.ok(period)
+  const taken = [
+    { spot_id: 1, starts_at: '2027-01-07T08:00:00+00:00', ends_at: '2027-01-07T09:00:00+00:00' },
+    { spot_id: 1, starts_at: '2027-01-07T17:00:00+00:00', ends_at: '2027-01-07T18:00:00+00:00' },
+    { spot_id: 1, starts_at: '2027-01-07T15:30:00+00:00', ends_at: '2027-01-07T16:00:00+00:00' },
+  ]
+  assert.equal(freeUntil(1, period, taken, timeZone), 16 * 60 + 30)
+  assert.equal(freeUntil(2, period, taken, timeZone), null)
 })

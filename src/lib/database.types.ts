@@ -187,14 +187,14 @@ isOneToOne: true
                   ]
                 },"spots": {
                   Row: {
-                    "active": boolean,"height": number,"id": number,"max_minutes": number,"min_minutes": number,"name": string,"price_cents": number,"price_type": Database["public"]['Enums']["price_type"],"seats": number,"shape": Database["public"]['Enums']["spot_shape"],"type": Database["public"]['Enums']["spot_type"],"width": number,"x": number,"y": number,"zone_id": number
+                    "active": boolean,"features": (Database["public"]['Enums']["spot_feature"])[],"height": number,"id": number,"max_minutes": number,"min_minutes": number,"name": string,"price_cents": number,"price_type": Database["public"]['Enums']["price_type"],"seats": number,"shape": Database["public"]['Enums']["spot_shape"],"type": Database["public"]['Enums']["spot_type"],"width": number,"x": number,"y": number,"zone_id": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"height": number,"id"?: never,"max_minutes": number,"min_minutes": number,"name": string,"price_cents": number,"price_type": Database["public"]['Enums']["price_type"],"seats": number,"shape"?: Database["public"]['Enums']["spot_shape"],"type": Database["public"]['Enums']["spot_type"],"width": number,"x": number,"y": number,"zone_id": number
+                    "active"?: boolean,"features"?: (Database["public"]['Enums']["spot_feature"])[],"height": number,"id"?: never,"max_minutes": number,"min_minutes": number,"name": string,"price_cents": number,"price_type": Database["public"]['Enums']["price_type"],"seats": number,"shape"?: Database["public"]['Enums']["spot_shape"],"type": Database["public"]['Enums']["spot_type"],"width": number,"x": number,"y": number,"zone_id": number
                   }
                   Update: {
-                    "active"?: boolean,"height"?: number,"id"?: never,"max_minutes"?: number,"min_minutes"?: number,"name"?: string,"price_cents"?: number,"price_type"?: Database["public"]['Enums']["price_type"],"seats"?: number,"shape"?: Database["public"]['Enums']["spot_shape"],"type"?: Database["public"]['Enums']["spot_type"],"width"?: number,"x"?: number,"y"?: number,"zone_id"?: number
+                    "active"?: boolean,"features"?: (Database["public"]['Enums']["spot_feature"])[],"height"?: number,"id"?: never,"max_minutes"?: number,"min_minutes"?: number,"name"?: string,"price_cents"?: number,"price_type"?: Database["public"]['Enums']["price_type"],"seats"?: number,"shape"?: Database["public"]['Enums']["spot_shape"],"type"?: Database["public"]['Enums']["spot_type"],"width"?: number,"x"?: number,"y"?: number,"zone_id"?: number
                   }
                   Relationships: [
                     {
@@ -406,7 +406,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attendance": "arrived"|"no_show","booking_status": "held"|"confirmed"|"cancelled"|"expired","payment_kind": "booking"|"membership","price_type": "fixed"|"hourly","refund_reason": "customer_cancelled"|"admin_cancelled"|"late_payment","refund_status": "requested"|"succeeded"|"failed","spot_shape": "rect"|"round","spot_type": "table"|"workspace"|"room","user_role": "customer"|"viewer"|"admin"
+            "attendance": "arrived"|"no_show","booking_status": "held"|"confirmed"|"cancelled"|"expired","payment_kind": "booking"|"membership","price_type": "fixed"|"hourly","refund_reason": "customer_cancelled"|"admin_cancelled"|"late_payment","refund_status": "requested"|"succeeded"|"failed","spot_feature": "window"|"power"|"quiet","spot_shape": "rect"|"round","spot_type": "table"|"workspace"|"room","user_role": "customer"|"viewer"|"admin"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -522,7 +522,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attendance": ["arrived", "no_show"],"booking_status": ["held", "confirmed", "cancelled", "expired"],"payment_kind": ["booking", "membership"],"price_type": ["fixed", "hourly"],"refund_reason": ["customer_cancelled", "admin_cancelled", "late_payment"],"refund_status": ["requested", "succeeded", "failed"],"spot_shape": ["rect", "round"],"spot_type": ["table", "workspace", "room"],"user_role": ["customer", "viewer", "admin"]
+            "attendance": ["arrived", "no_show"],"booking_status": ["held", "confirmed", "cancelled", "expired"],"payment_kind": ["booking", "membership"],"price_type": ["fixed", "hourly"],"refund_reason": ["customer_cancelled", "admin_cancelled", "late_payment"],"refund_status": ["requested", "succeeded", "failed"],"spot_feature": ["window", "power", "quiet"],"spot_shape": ["rect", "round"],"spot_type": ["table", "workspace", "room"],"user_role": ["customer", "viewer", "admin"]
           }
         }
 } as const

@@ -2,13 +2,13 @@
 
 @theme {
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', 'Avenir Next', system-ui, sans-serif;
-  --color-paper: #edf2ef;
+  --color-paper: #f7f5f0;
   --color-ink: #12261f;
-  --color-slate: #52635b;
-  --color-fog: #cbd6d0;
+  --color-slate: #575f5a;
+  --color-fog: #e0dcd2;
   --color-pine: #0d4f3c;
   --color-mint: #cdeadb;
-  --color-sun: #ffb81c;
+  --color-sun: #f9b934;
   --color-brick: #9c3022;
 }
 
@@ -23,6 +23,10 @@
   select,
   [role='button'] {
     cursor: pointer;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c9c4b8 transparent;
   }
   :focus-visible {
     outline: 3px solid var(--color-pine);
@@ -56,6 +60,21 @@
   }
   .spot[data-state='free']:hover .spot-shape {
     fill: #a9dcc3;
+  }
+
+  .spot-patch {
+    transition: fill-opacity 200ms, stroke 200ms;
+  }
+  .spot[data-lit] .spot-patch {
+    stroke: var(--color-pine);
+    stroke-width: 3;
+  }
+  .spot[data-lit][data-state='chosen'] .spot-patch {
+    stroke: #c98a12;
+  }
+  .spot:focus-visible .spot-patch {
+    stroke: var(--color-ink);
+    stroke-width: 6;
   }
 }
 

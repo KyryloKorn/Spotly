@@ -4,7 +4,7 @@ import { describePeriod, paymentDeadline } from '@/lib/booking'
 import { loadBookings } from '@/lib/my-bookings'
 import { getViewer, userClient } from '@/lib/supabase/server'
 import { toMinutes } from '@/lib/time'
-import { fitWish, type OwnBooking, type Venue } from '@/lib/venue'
+import { fitWish, readFilters, type OwnBooking, type Venue } from '@/lib/venue'
 
 type Database = Awaited<ReturnType<typeof userClient>>
 
@@ -77,12 +77,13 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
   const spotId = venue.spots.find((spot) => spot.id === number('spot') && spot.zone_id === wish.zoneId)?.id ?? null
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pt-8 pb-32 sm:px-6 xl:pb-12">
-      <h1 className="mb-6 text-3xl font-bold tracking-tight sm:text-4xl">Where would you like to sit?</h1>
+    <main className="lg:h-[calc(100dvh-4rem)] lg:min-h-[38rem]">
+      <h1 className="sr-only">Where would you like to sit?</h1>
       <BookingBoard
         venue={venue}
         initialWish={wish}
         initialSpotId={spotId}
+        initialFilters={readFilters(text('with'))}
         initialTaken={taken.data}
         loadedAt={now.toISOString()}
         own={own.map(({ code, spot_id, startsAt, endsAt }) => ({ code, spot_id, startsAt, endsAt }))}

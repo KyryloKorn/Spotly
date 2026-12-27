@@ -1,4 +1,4 @@
-import type { Tables } from './database.types.ts'
+import type { Enums, Tables } from './database.types.ts'
 import { addDays, isDate, localTime, toMinutes, toMoment, weekday } from './time.ts'
 
 export type Spot = Tables<'spots'>
@@ -113,4 +113,33 @@ export function describeSpot(
     return { state: 'unsuitable', note: 'Other length' }
   }
   return { state: 'free', note: 'Free' }
+}
+
+export const filters = ['window', 'power', 'quiet', 'group'] as const
+export type Filter = (typeof filters)[number]
+
+export const featureNames: Record<Enums<'spot_feature'>, string> = {
+  window: 'Window', power: 'Power', quiet: 'Quiet',
+}
+
+/** Reads the filters from an address such as ?with=window,quiet */
+export function readFilters(text: string | undefined): Filter[] {
+  const wanted = text?.split(',') ?? []
+  return filters.filter((filter) => wanted.includes(filter))
+}
+
+export function matchesFilters(spot: Spot, wanted: Filter[]): boolean {
+  return wanted.every((filter) => (filter === 'group' ? spot.seats >= 6 : spot.features.includes(filter)))
+}
+
+/** The smallest place comes first, so large tables stay free for groups. */
+export function recommend(spots: Spot[]): Spot[] {
+  return spots.toSorted((a, b) => a.seats - b.seats || b.features.length - a.features.length || a.id - b.id)
+}
+
+/** When the next booking after this period starts, in minutes after midnight. Null when there is none. */
+export function freeUntil(spotId: number, period: { end: Date }, taken: Taken[], timeZone: string): number | null {
+  const next = taken.filter((time) => time.spot_id === spotId && Date.parse(time.starts_at) >= period.end.getTime())
+    .toSorted((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0]
+  return next ? localTime(new Date(next.starts_at), timeZone).minutes : null
 }
