@@ -281,6 +281,9 @@ isOneToOne: false
                            },
 "release_hold":
 { Args: { "p_booking_id": string,"p_user_id": string }; Returns: boolean
+                           },
+"set_user_role":
+{ Args: { "p_email": string,"p_role": Database["public"]['Enums']["user_role"] }; Returns: boolean
                            }
           }
           Enums: {
