@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Json } from './database.types.ts'
 import { formatMoney } from './messages.ts'
 import { formatDate } from './time.ts'
+import { featureNames, features } from './venue.ts'
 
 type Entry = { action: string; entity_id: string | null; details: Json }
 
@@ -23,6 +24,9 @@ const fields: Record<string, [label: string, show: (value: unknown, currency: st
   seats: ['Seats', String],
   price_cents: ['Price', (value, currency) => formatMoney(Number(value), currency)],
   active: ['Can be booked', (value) => (value ? 'yes' : 'no')],
+  features: ['Features', (value) => (
+    features.filter((feature) => Array.isArray(value) && value.includes(feature)).map((feature) => featureNames[feature]).join(', ') || 'none'
+  )],
   booking_window_days: ['Booking ahead', (value) => `${value} days`],
   member_window_days: ['Booking ahead for members', (value) => `${value} days`],
   member_discount_percent: ['Member discount', (value) => `${value}%`],

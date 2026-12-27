@@ -6,6 +6,7 @@ import { cancelAsAdmin, toResult, type Result } from '@/lib/payments'
 import { checkWithStripe } from '@/lib/stripe-check'
 import { getViewer, paymentDeps, secretClient } from '@/lib/supabase/server'
 import { isDate } from '@/lib/time'
+import { features } from '@/lib/venue'
 
 // The database checks the role again, so this is only the first of two locks.
 async function asAdmin(change: (adminId: string) => Promise<Result>): Promise<Result> {
@@ -48,15 +49,17 @@ export async function compareNow(): Promise<Result> {
   return asAdmin((id) => checkWithStripe(paymentDeps(), id))
 }
 
-const spotForm = z.object({ name: written.max(30), seats: number, price: z.string().transform(toCents).pipe(z.int()) })
+const spotForm = z.object({
+  name: written.max(30), seats: number, price: z.string().transform(toCents).pipe(z.int()), features: z.array(z.enum(features)),
+})
 
 export async function saveSpot(spotId: number, form: FormData): Promise<Result> {
   return asAdmin(async (id) => {
-    const input = spotForm.safeParse(Object.fromEntries(form))
+    const input = spotForm.safeParse({ ...Object.fromEntries(form), features: form.getAll('features') })
     if (!input.success || !Number.isInteger(spotId)) return refused
     return toResult(await secretClient().rpc('update_spot', {
       p_admin_id: id, p_spot_id: spotId, p_name: input.data.name, p_seats: input.data.seats,
-      p_price_cents: input.data.price, p_active: form.has('active'),
+      p_price_cents: input.data.price, p_active: form.has('active'), p_features: input.data.features,
     }))
   })
 }

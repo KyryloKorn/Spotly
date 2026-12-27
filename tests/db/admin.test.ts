@@ -22,7 +22,7 @@ const restoreVenue = () => sql(`
   update public.settings set booking_window_days = 14, member_window_days = 30, member_discount_percent = 20, cancel_hours = 24;
   insert into public.opening_hours select day, '08:00', '22:00' from generate_series(1, 7) as day
     on conflict (weekday) do update set opens = '08:00', closes = '22:00';
-  update public.spots set name = 'Desk 1', seats = 1, price_cents = 400 where id = ${spotId('Desk 1')};
+  update public.spots set name = 'Desk 1', seats = 1, price_cents = 400, features = '{window,power}' where id = ${spotId('Desk 1')};
 `)
 
 before(() => mock.method(console, 'error', () => {}))
@@ -46,7 +46,7 @@ const startsIn = (id: string, time: string) => sql(`
 const mark = (id: string, attendance: 'arrived' | 'no_show' | null) => server.rpc('set_attendance', {
   p_admin_id: admin.id, p_booking_id: id, p_attendance: attendance as 'arrived',
 })
-const desk = { p_spot_id: spotId('Desk 1'), p_name: 'Desk 1', p_seats: 1, p_price_cents: 400, p_active: true }
+const desk = { p_spot_id: spotId('Desk 1'), p_name: 'Desk 1', p_seats: 1, p_price_cents: 400, p_active: true, p_features: ['window' as const, 'power' as const] }
 const rules = { p_booking_window_days: 14, p_member_window_days: 30, p_member_discount_percent: 20, p_cancel_hours: 24 }
 const week = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opens: '08:00', closes: '22:00' }))
 const actions = () => sql('select action from public.activity_log order by id').split('\n').filter(Boolean)
@@ -135,7 +135,16 @@ test('a changed place shows the old and new values in the log', async () => {
   const paid = await openAndPay(anna)
   const save = (change: object) => server.rpc('update_spot', { p_admin_id: admin.id, ...desk, ...change })
   await save({}).throwOnError()
+  await save({ p_features: ['power', 'window', 'power'] }).throwOnError()
   assert.equal(count('activity_log'), 0)
+
+  await save({ p_features: ['quiet'] }).throwOnError()
+  assert.deepEqual((await loadActivity(db, 1)).entries[0]?.details, {
+    name: 'Desk 1', changes: { features: [['window', 'power'], ['quiet']] },
+  })
+  await save({ p_features: [] }).throwOnError()
+  assert.equal(sql(`select features from public.spots where id = ${desk.p_spot_id}`), '{}')
+  await save({}).throwOnError()
 
   await save({ p_name: ' Window desk ', p_price_cents: 450 }).throwOnError()
   const { entries } = await loadActivity(db, 1)

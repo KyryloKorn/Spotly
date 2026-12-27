@@ -118,6 +118,8 @@ export function describeSpot(
 export const filters = ['window', 'power', 'quiet', 'group'] as const
 export type Filter = (typeof filters)[number]
 
+export const features = ['window', 'power', 'quiet'] as const satisfies Enums<'spot_feature'>[]
+
 export const featureNames: Record<Enums<'spot_feature'>, string> = {
   window: 'Window', power: 'Power', quiet: 'Quiet',
 }

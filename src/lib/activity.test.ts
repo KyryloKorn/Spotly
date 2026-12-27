@@ -11,6 +11,7 @@ test('changes show the old and the new value', () => {
   assert.deepEqual(describe('spot_changed', { name: 'Desk 1', changes: { price_cents: [400, 450], active: [true, false] } }), {
     title: 'Desk 1 changed', lines: ['Price: €4 → €4.50', 'Can be booked: yes → no'],
   })
+  assert.deepEqual(describe('spot_changed', { name: 'Desk 1', changes: { features: [[], ['window', 'quiet']] } }).lines, ['Features: none → Window, Quiet'])
   assert.deepEqual(describe('hours_changed', { changes: { 7: ['08:00–22:00', null] } }).lines, ['Sunday: 08:00–22:00 → closed'])
   assert.deepEqual(describe('settings_changed', { changes: { cancel_hours: [24, 48] } }).lines, ['Free cancellation: 24 hours before → 48 hours before'])
 })

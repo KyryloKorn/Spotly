@@ -402,7 +402,7 @@ isOneToOne: false
 { Args: { "p_admin_id": string,"p_booking_window_days": number,"p_cancel_hours": number,"p_member_discount_percent": number,"p_member_window_days": number }; Returns: undefined
                            },
 "update_spot":
-{ Args: { "p_active": boolean,"p_admin_id": string,"p_name": string,"p_price_cents": number,"p_seats": number,"p_spot_id": number }; Returns: undefined
+{ Args: { "p_active": boolean,"p_admin_id": string,"p_features": (Database["public"]['Enums']["spot_feature"])[],"p_name": string,"p_price_cents": number,"p_seats": number,"p_spot_id": number }; Returns: undefined
                            }
           }
           Enums: {
