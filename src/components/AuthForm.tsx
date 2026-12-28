@@ -3,12 +3,14 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
+import { isEasyToGuess } from '@/lib/password'
 import { browserClient } from '@/lib/supabase/browser'
 
 const problems: Record<string, string> = {
   invalid_credentials: 'The email or password is not right.',
   email_not_confirmed: 'Confirm your email first. The link is in the message we sent you.',
   weak_password: 'Choose a password with at least 12 characters.',
+  easy_password: 'This password is easy to guess. Try a few words that do not belong together.',
   email_address_invalid: 'This email address does not look right.',
   over_request_rate_limit: 'Too many attempts. Wait a few minutes and try again.',
   over_email_send_rate_limit: 'Too many emails were sent. Wait a while and try again.',
@@ -30,6 +32,10 @@ export function AuthForm({ mode, next, notice }: Props) {
     const form = new FormData(event.currentTarget)
     const email = String(form.get('email')).trim()
     const password = String(form.get('password'))
+    if (joining && isEasyToGuess(password, email)) {
+      setProblem(problems.easy_password)
+      return
+    }
     setBusy(true)
     setProblem(undefined)
 
