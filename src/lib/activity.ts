@@ -55,6 +55,13 @@ export function describeActivity(entry: Entry, currency: string): { title: strin
       }
     case 'refund_settled':
       return { title: `Returned ${formatMoney(facts.amount_cents ?? 0, currency)} outside Stripe`, lines }
+    case 'returned_by_hand':
+      return {
+        title: facts.amount_cents
+          ? `Returned by hand in Stripe: ${formatMoney(facts.amount_cents, currency)}`
+          : 'A refund made by hand in Stripe did not go through',
+        lines,
+      }
     case 'spot_changed':
       return { title: `${facts.name ?? 'Place'} changed`, lines }
     case 'settings_changed':

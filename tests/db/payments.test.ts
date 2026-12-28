@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, mock, test } from 'node:test'
-import { cancelCheckout, continueCheckout, startCheckout } from '../../src/lib/payments.ts'
+import { cancelCheckout, checkReturn, continueCheckout, startCheckout } from '../../src/lib/payments.ts'
 import { checkPayments, handleWebhook } from '../../src/lib/stripe-messages.ts'
 import { count, deliver, deps, fake, message, open, place, runOut, secret, startOver, statusOf } from './checkout.ts'
 import { clearData, sql, prague } from './local.ts'
@@ -26,6 +26,7 @@ test('opens a payment page with the price from the database and a deadline', asy
   assert.equal(session.currency, 'eur')
   assert.deepEqual(session.metadata, { booking_id: booking.id })
   const minutes = (session.expires_at * 1000 - Date.now()) / 60_000
+  assert.match(JSON.stringify(session.custom_text), /Free cancellation until .*, 12:00\. After that/)
   assert.ok(minutes > 30.5 && minutes <= 31, `${minutes} minutes`)
 })
 
@@ -95,9 +96,9 @@ test('a late payment still gets the place when it is free', async () => {
 
 test('a late payment for a place that is gone is returned once', async () => {
   const late = await open(anna)
-  const session = fake.pay(late.session)
   runOut(late.id)
   const winner = await open(boris)
+  const session = fake.pay(late.session)
   await deliver(message('checkout.session.completed', fake.pay(winner.session)))
 
   const body = message('checkout.session.completed', session)
@@ -112,9 +113,9 @@ test('a late payment for a place that is gone is returned once', async () => {
 
 test('a refund survives Stripe being down', async () => {
   const late = await open(anna)
-  const session = fake.pay(late.session)
   runOut(late.id)
   await open(boris)
+  const session = fake.pay(late.session)
 
   const body = message('checkout.session.completed', session)
   fake.state.offline = true
@@ -129,9 +130,9 @@ test('a refund survives Stripe being down', async () => {
 
 test('refund messages in the wrong order end with the right result', async () => {
   const late = await open(anna)
-  const session = fake.pay(late.session)
   runOut(late.id)
   await open(boris)
+  const session = fake.pay(late.session)
   fake.state.refundStatus = 'pending'
   await deliver(message('checkout.session.completed', session))
   const refund = [...fake.refunds.values()][0]
@@ -215,4 +216,37 @@ test('the check with Stripe finds payments and refunds whose messages were lost'
   await checkPayments(deps)
   assert.equal(sql('select status from public.refunds'), 'succeeded')
   assert.equal(statusOf(late.id), 'cancelled')
+})
+
+test('the page after the payment asks Stripe itself', async () => {
+  const booking = await open(anna)
+  assert.equal(await checkReturn(deps, booking.id), 'unpaid', 'the address alone proves nothing')
+  assert.equal(statusOf(booking.id), 'held')
+
+  const session = fake.pay(booking.session)
+  fake.state.offline = true
+  assert.equal(await checkReturn(deps, booking.id), 'unknown')
+  fake.state.offline = false
+  assert.equal(await checkReturn(deps, booking.id), 'paid')
+  assert.equal(statusOf(booking.id), 'confirmed')
+
+  await deliver(message('checkout.session.completed', session))
+  assert.equal(count('payments'), 1, 'the late message changes nothing')
+})
+
+test('a paid place is not sold again when the message was lost', async () => {
+  const paid = await open(anna)
+  fake.pay(paid.session)
+  runOut(paid.id)
+  const half = { ...place, start: prague(3, '13:00'), minutes: 60 }
+  assert.deepEqual(await startCheckout(deps, { id: boris }, half), { ok: false, code: 'spot_taken' })
+  assert.equal(statusOf(paid.id), 'confirmed')
+  assert.equal(count('refunds'), 0)
+})
+
+test('an attempt that was never paid does not keep the place', async () => {
+  const abandoned = await open(anna)
+  runOut(abandoned.id)
+  await open(boris)
+  assert.equal(statusOf(abandoned.id), 'expired')
 })

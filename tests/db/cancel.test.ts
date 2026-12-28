@@ -76,7 +76,7 @@ test('a refund is sent later when Stripe does not answer', async () => {
   assert.deepEqual(await cancelBooking(deps, anna, booking.id, true), { ok: true })
   assert.equal(statusOf(booking.id), 'cancelled')
   assert.equal(refund(), '800|customer_cancelled|requested')
-  assert.deepEqual(await checkPayments(deps), { checked: 1, problems: 1 })
+  assert.deepEqual(await checkPayments(deps), { checked: 1, problems: 2 })
 
   fake.state.offline = false
   assert.deepEqual(await checkPayments(deps), { checked: 1, problems: 0 })
@@ -117,7 +117,12 @@ test('the list shows own bookings, without attempts that were never paid', async
   const bookings = await loadBookings(db, eva.id)
   assert.deepEqual(bookings.map(({ id }) => id), [waiting.id, cancelled.id, paid.id])
   assert.deepEqual(bookings.map(({ payment }) => payment), [
-    null, { refund: { status: 'succeeded', reason: 'customer_cancelled', settled_at: null } }, { refund: null },
+    null,
+    {
+      amount_cents: 800, returned_by_hand_cents: 0,
+      refund: { amount_cents: 800, status: 'succeeded', reason: 'customer_cancelled', settled_at: null },
+    },
+    { amount_cents: 800, returned_by_hand_cents: 0, refund: null },
   ])
   assert.equal(bookings[2]?.startsAt, place.start)
 

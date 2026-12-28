@@ -40,11 +40,15 @@ export default async function AdminBookingPage({ params }: PageProps<'/admin/boo
   const money = (cents: number) => formatMoney(cents, booking.currency)
   const { date, time } = describePeriod(booking, settings.time_zone)
   const { payment } = booking
+  const byHand = payment?.returned_by_hand_cents ?? 0
+  const left = booking.amount_cents - byHand
+  const person = booking.profiles?.name ?? 'The customer'
   const events = [
     { at: booking.created_at, title: 'Place chosen', by: booking.profiles?.name },
     ...(payment ? [{ at: payment.paid_at, title: `${money(payment.amount_cents)} paid`, by: 'Stripe' }] : []),
     ...history.map((entry) => ({
-      at: entry.created_at, title: describeActivity(entry, booking.currency).title, by: entry.profiles?.name,
+      at: entry.created_at, title: describeActivity(entry, booking.currency).title,
+      by: entry.action === 'returned_by_hand' ? 'Stripe' : entry.profiles?.name,
     })),
   ].sort((a, b) => a.at.localeCompare(b.at))
 
@@ -70,7 +74,8 @@ export default async function AdminBookingPage({ params }: PageProps<'/admin/boo
             {booking.discount_cents > 0 && <span className="font-normal text-slate"> after {money(booking.discount_cents)} member discount</span>}
           </dd>
         </div>
-        {payment?.refund && (
+        {byHand > 0 && <div><dt>Returned by hand in Stripe</dt><dd>{money(byHand)}</dd></div>}
+        {payment?.refund && payment.refund.amount_cents > 0 && (
           <div className="sm:col-span-2">
             <dt>Refund of {money(payment.refund.amount_cents)}</dt>
             <dd>
@@ -102,11 +107,11 @@ export default async function AdminBookingPage({ params }: PageProps<'/admin/boo
               action={cancelWithRefund.bind(null, booking.id)} working="Cancelling…"
               confirm={{
                 question: 'Cancel this booking?', no: 'Keep the booking',
-                text: `${booking.profiles?.name ?? 'The customer'} gets the full ${money(booking.amount_cents)} back, and the place becomes free at once. Spotly does not send emails, so tell the customer yourself.`,
-                yes: `Cancel and return ${money(booking.amount_cents)}`,
+                text: `${left === 0 ? 'All the money was already returned in Stripe.' : `${person} gets ${byHand > 0 ? 'the remaining' : 'the full'} ${money(left)} back.`} The place becomes free at once. Spotly does not send emails, so tell the customer yourself.`,
+                yes: left === 0 ? 'Cancel the booking' : `Cancel and return ${money(left)}`,
               }}
             >
-              Cancel and refund
+              {left === 0 ? 'Cancel booking' : 'Cancel and refund'}
             </ActionButton>
           )}
         </div>

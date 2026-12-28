@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import Stripe from 'stripe'
 import { describePeriod, parsePeriod, paymentDeadline } from './booking.ts'
+import { refundRule } from './booking-status.ts'
 import type { Database, Enums, Tables } from './database.types.ts'
 
 export type Deps = { stripe: Stripe; db: SupabaseClient<Database>; siteUrl: string }
@@ -20,7 +21,10 @@ async function createSession({ stripe, db, siteUrl }: Deps, booking: Booking, em
     db.from('spots').select('name, type').eq('id', booking.spot_id).single().throwOnError(),
     db.from('settings').select('time_zone').single().throwOnError(),
   ])
-  const { date, time } = describePeriod(parsePeriod(booking.period), settings.time_zone)
+  const period = parsePeriod(booking.period)
+  const { date, time } = describePeriod(period, settings.time_zone)
+  // Counted from the moment of booking, so two clicks send exactly the same request.
+  const rule = refundRule(period.startsAt, booking.cancel_hours, settings.time_zone, new Date(booking.created_at))
 
   return stripe.checkout.sessions.create({
     mode: 'payment',
@@ -39,6 +43,7 @@ async function createSession({ stripe, db, siteUrl }: Deps, booking: Booking, em
         },
       },
     }],
+    custom_text: { submit: { message: rule } },
     customer_email: email,
     client_reference_id: booking.id,
     metadata: { booking_id: booking.id },
@@ -68,8 +73,46 @@ async function openCheckout(deps: Deps, booking: Booking, email?: string): Promi
   return { ok: true, url: session.url }
 }
 
+/** Asks Stripe about a payment page instead of waiting for its message. */
+export async function checkSession(deps: Deps, sessionId: string): Promise<'paid' | 'unpaid' | 'unknown'> {
+  const session = await deps.stripe.checkout.sessions.retrieve(sessionId)
+  await confirmSession(deps, session, null)
+  if (session.payment_status === 'paid') return 'paid'
+  return session.status === 'complete' ? 'unknown' : 'unpaid'
+}
+
+/** For the page after the payment: the message of Stripe can be late or lost. */
+export async function checkReturn(deps: Deps, bookingId: string): Promise<'paid' | 'unpaid' | 'unknown'> {
+  try {
+    const { data } = await deps.db.from('bookings').select('checkout_session_id').eq('id', bookingId).single().throwOnError()
+    return data.checkout_session_id ? await checkSession(deps, data.checkout_session_id) : 'unpaid'
+  } catch (problem) {
+    console.error(`Could not ask Stripe about booking ${bookingId}`, problem)
+    return 'unknown'
+  }
+}
+
+// Someone may have paid for this place while the message of Stripe was lost. Then it is theirs,
+// even if their time to pay is over.
+async function confirmLostPayments(deps: Deps, { spotId, start, minutes }: PlaceRequest): Promise<void> {
+  const end = new Date(Date.parse(start) + minutes * 60_000).toISOString()
+  const now = Date.now()
+  const { data } = await deps.db.from('bookings').select('checkout_session_id, payments (id)')
+    .eq('spot_id', spotId).overlaps('period', `[${start},${end})`).in('status', ['held', 'expired'])
+    .not('checkout_session_id', 'is', null).lte('hold_expires_at', new Date(now).toISOString())
+    .gt('created_at', new Date(now - 2 * 86_400_000).toISOString()).throwOnError()
+  await Promise.all(data.filter(({ payments }) => payments.length === 0).map(async (booking) => {
+    try {
+      await checkSession(deps, booking.checkout_session_id as string)
+    } catch (problem) {
+      console.error('Could not ask Stripe about an earlier payment', problem)
+    }
+  }))
+}
+
 /** Keeps the place and opens a payment page for it. If Stripe does not answer, the place is freed. */
 export async function startCheckout(deps: Deps, person: Person, request: PlaceRequest): Promise<Checkout> {
+  await confirmLostPayments(deps, request)
   const { data: booking, error } = await deps.db.rpc('create_hold', {
     p_user_id: person.id, p_spot_id: request.spotId, p_start: request.start,
     p_minutes: request.minutes, p_guests: request.guests,
@@ -158,7 +201,11 @@ const refundResults: Record<string, Enums<'refund_status'>> = {
 
 export async function recordRefund(deps: Deps, refund: Stripe.Refund, eventId: string | null): Promise<void> {
   const refundId = refund.metadata?.refund_id
-  if (!refundId) return
+  if (!refundId) {
+    const paymentIntent = idOf(refund.payment_intent)
+    if (paymentIntent) await syncHandRefunds(deps, paymentIntent)
+    return
+  }
   await deps.db.rpc('record_refund', {
     p_event_id: eventId as string,
     p_refund_id: refundId,
@@ -167,24 +214,49 @@ export async function recordRefund(deps: Deps, refund: Stripe.Refund, eventId: s
   }).throwOnError()
 }
 
+/** Asks Stripe how much of a payment was returned by hand. Refunds sent by Spotly carry a number. */
+export async function syncHandRefunds(deps: Deps, paymentIntent: string): Promise<void> {
+  const askedAt = new Date().toISOString()
+  const { data: refunds } = await deps.stripe.refunds.list({ payment_intent: paymentIntent, limit: 100 })
+  const returned = refunds
+    .filter(({ metadata, status }) => !metadata?.refund_id && refundResults[status ?? ''] !== 'failed')
+    .reduce((total, { amount }) => total + amount, 0)
+  const save = async (invoice: string | null) => (await deps.db.rpc('record_hand_refunds', {
+    p_payment_intent_id: paymentIntent, p_invoice_id: invoice as string, p_returned_cents: returned, p_asked_at: askedAt,
+  }).throwOnError()).data
+  if (await save(null)) return
+
+  // Payments of memberships are known by their invoice.
+  const { data: [paid] } = await deps.stripe.invoicePayments.list({
+    payment: { type: 'payment_intent', payment_intent: paymentIntent }, limit: 1,
+  })
+  if (paid) await save(idOf(paid.invoice))
+}
+
 // The idempotency key makes a second attempt return the first refund instead of paying twice.
 // Stripe forgets such keys after some time; then it refuses, and the first refund is looked up.
+// It also refuses when money was returned by hand. Then only the rest is sent.
 export async function sendRefund(deps: Deps, refundId: string): Promise<void> {
   const { data } = await deps.db.from('refunds')
     .select('amount_cents, payments (stripe_payment_intent_id)').eq('id', refundId).single().throwOnError()
   const paymentIntent = data.payments.stripe_payment_intent_id
-  if (!paymentIntent) return
+  if (!paymentIntent || data.amount_cents === 0) return
   let refund: Stripe.Refund | undefined
   try {
     refund = await deps.stripe.refunds.create(
       { payment_intent: paymentIntent, amount: data.amount_cents, metadata: { refund_id: refundId } },
-      { idempotencyKey: `refund-${refundId}` },
+      { idempotencyKey: `refund-${refundId}-${data.amount_cents}` },
     )
   } catch (problem) {
     if (!(problem instanceof Stripe.errors.StripeInvalidRequestError)) throw problem
-    const { data: sent } = await deps.stripe.refunds.list({ payment_intent: paymentIntent })
+    const { data: sent } = await deps.stripe.refunds.list({ payment_intent: paymentIntent, limit: 100 })
     refund = sent.find((other) => other.metadata?.refund_id === refundId)
-    if (!refund) throw problem
+    if (!refund) {
+      await syncHandRefunds(deps, paymentIntent)
+      const { data: now } = await deps.db.from('refunds').select('amount_cents').eq('id', refundId).single().throwOnError()
+      if (now.amount_cents === data.amount_cents) throw problem
+      return sendRefund(deps, refundId)
+    }
   }
   await recordRefund(deps, refund, null)
 }

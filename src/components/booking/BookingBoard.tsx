@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react'
 import { payForPlace } from '@/app/actions/bookings'
+import { refundRule } from '@/lib/booking-status'
 import { messageFor } from '@/lib/messages'
 import { formatDate, formatTime } from '@/lib/time'
 import {
@@ -211,6 +212,7 @@ export function BookingBoard({ venue, initialWish, initialSpotId, initialFilters
           {selected && (
             <SelectedSpot
               view={selected} all={spots} venue={venue} wish={wish} hours={hours} taken={taken} quote={quote}
+              rule={period ? refundRule(period.start.toISOString(), settings.cancel_hours, settings.time_zone, now) : undefined}
               problem={problem ?? (code && messageFor(code))} role={role} ownCode={ownBooking(selected.spot.id)?.code}
               waitingForPayment={hold !== null} signInLink={`/sign-in?next=${encodeURIComponent(address)}`}
               busy={pending || leaving} panel={panel} onPay={pay} onClose={() => setSpotId(null)}

@@ -5,10 +5,11 @@ import { KeepFresh } from '@/components/booking/KeepFresh'
 import { PaymentButtons } from '@/components/booking/PaymentButtons'
 import { TestCardNote } from '@/components/booking/TestCardNote'
 import { describePeriod, paymentDeadline } from '@/lib/booking'
-import { cancelDeadline, describeBooking } from '@/lib/booking-status'
+import { cancelDeadline, describeBooking, refundRule } from '@/lib/booking-status'
 import { formatMoney } from '@/lib/messages'
 import { loadBooking } from '@/lib/my-bookings'
-import { getViewer, userClient } from '@/lib/supabase/server'
+import { checkReturn } from '@/lib/payments'
+import { getViewer, paymentDeps, userClient } from '@/lib/supabase/server'
 import { formatDate, formatTime, localTime } from '@/lib/time'
 
 export const metadata = { title: 'Your booking' }
@@ -17,20 +18,25 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
   const [{ code }, { paid }, viewer, supabase] = await Promise.all([params, searchParams, getViewer(), userClient()])
   if (!viewer) redirect(`/sign-in?next=${encodeURIComponent(`/bookings/${code}`)}`)
 
-  const [booking, { data: settings }] = await Promise.all([
+  const [found, { data: settings }] = await Promise.all([
     loadBooking(supabase, code),
     supabase.from('settings').select('time_zone').single().throwOnError(),
   ])
-  if (!booking) notFound()
+  if (!found) notFound()
+
+  // The customer came back from Stripe, but its message has not arrived yet.
+  const mine = viewer.id === found.user_id
+  const waiting = paid === '1' && mine && !found.payment && (found.status === 'held' || found.status === 'expired')
+  const answer = waiting ? await checkReturn(paymentDeps(), found.id) : null
+  const booking = (answer === 'paid' ? await loadBooking(supabase, code) : null) ?? found
 
   const now = new Date()
   const amount = formatMoney(booking.amount_cents, booking.currency)
-  const view = describeBooking(booking, amount, now)
+  const view = describeBooking(booking, now)
   const { date, time } = describePeriod(booking, settings.time_zone)
-  const mine = viewer.id === booking.user_id
   const active = booking.status === 'confirmed' && view.upcoming
-  // The customer came back from Stripe, but its message has not arrived yet.
-  const confirming = booking.status === 'held' && paid === '1'
+  const confirming = answer === 'unknown'
+  const left = booking.amount_cents - (booking.payment?.returned_by_hand_cents ?? 0)
 
   const deadline = cancelDeadline(booking.startsAt, booking.cancel_hours)
   const deadlineHere = localTime(deadline, settings.time_zone)
@@ -46,7 +52,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
         />
       )}
       {view.note && !confirming && <p className="mt-3 text-slate">{view.note}</p>}
-      {booking.payment?.refund?.status === 'requested' && <KeepFresh />}
+      {booking.payment?.refund?.status === 'requested' && booking.payment.refund.amount_cents > 0 && <KeepFresh />}
 
       <div className="mt-6 overflow-hidden rounded-xl bg-white">
         <div className={`flex items-baseline justify-between px-6 py-4 ${active ? 'bg-pine text-white' : 'bg-fog'}`}>
@@ -72,13 +78,14 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
           <PaymentButtons
             bookingId={booking.id} code={booking.code} expiresAt={booking.hold_expires_at}
             payUntil={paymentDeadline(booking.hold_expires_at).toISOString()}
+            rule={refundRule(booking.startsAt, booking.cancel_hours, settings.time_zone, now)}
           />
           <TestCardNote />
         </div>
       )}
       {active && mine && Date.parse(booking.startsAt) > now.getTime() && (
         <CancelBooking
-          bookingId={booking.id} amount={amount} hours={booking.cancel_hours}
+          bookingId={booking.id} amount={left > 0 ? formatMoney(left, booking.currency) : null} hours={booking.cancel_hours}
           refund={deadline > now} deadline={`${formatDate(deadlineHere.date)}, ${formatTime(deadlineHere.minutes)}`}
         />
       )}

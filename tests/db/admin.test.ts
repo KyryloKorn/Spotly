@@ -173,10 +173,34 @@ test('impossible hours and rules change nothing', async () => {
 
   const save = (change: object) => server.rpc('update_settings', { p_admin_id: admin.id, ...rules, ...change })
   assert.equal((await save({ p_member_window_days: 7 })).error?.message, 'member_window_too_short')
-  assert.equal((await save({ p_member_discount_percent: 101 })).error?.message, 'bad_request')
+  assert.equal((await save({ p_cancel_hours: 721 })).error?.message, 'bad_request')
   await save({}).throwOnError()
   await hours(week).throwOnError()
   assert.equal(count('activity_log'), 0)
+})
+
+test('no price or discount makes a visit cheaper than Stripe accepts', async () => {
+  const discount = (p_member_discount_percent: number) => server.rpc('update_settings', { p_admin_id: admin.id, ...rules, p_member_discount_percent })
+  const spot = (name: string, p_price_cents: number) => server.rpc('update_spot', {
+    p_admin_id: admin.id, ...desk, p_spot_id: spotId(name), p_name: name, p_seats: 2, p_features: [], p_price_cents,
+  })
+  const code = (answer: { error: { message: string } | null }) => answer.error?.message ?? 'saved'
+
+  assert.equal(code(await discount(100)), 'price_too_low')
+  assert.equal(code(await discount(76)), 'price_too_low')
+  assert.equal(code(await discount(75)), 'saved', 'an hour at a desk costs exactly 1 euro')
+  assert.equal(code(await spot('Desk 1', 397)), 'price_too_low')
+  await discount(20).throwOnError()
+
+  assert.equal(code(await spot('Desk 1', 124)), 'price_too_low')
+  assert.equal(code(await spot('Desk 1', 125)), 'saved')
+  assert.equal(code(await spot('Table 1', 99)), 'price_too_low')
+  assert.equal(code(await spot('Table 1', 100)), 'saved', 'tables have no discount')
+  sql(`update public.spots set price_cents = 1000, features = '{window,power,quiet}' where name = 'Table 1'`)
+
+  await spot('Desk 1', 400).throwOnError()
+  const both = await Promise.all([discount(60), spot('Desk 1', 200)])
+  assert.deepEqual(both.map(code).toSorted(), ['price_too_low', 'saved'], 'two changes at once see each other')
 })
 
 test('new hours, closed days and repairs are listed when a paid booking no longer fits', async () => {
@@ -347,7 +371,7 @@ test('the comparison finds money that only one side knows about', async () => {
   await checkWithStripe(deps, null)
   const check = await loadLastCheck(db)
   assert.equal(check?.by, null)
-  assert.deepEqual(check?.result.differences.map(({ label }) => label), [code], 'lost payments are made up for first')
+  assert.deepEqual(check?.result.differences, [], 'everything that was lost is made up for first')
 })
 
 test('when Stripe is down the button says so and nothing is written', async () => {

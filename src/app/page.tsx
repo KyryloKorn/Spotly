@@ -1,6 +1,7 @@
 import { BookingBoard } from '@/components/booking/BookingBoard'
 import type { Hold } from '@/components/booking/HoldNotice'
 import { describePeriod, paymentDeadline } from '@/lib/booking'
+import { refundRule } from '@/lib/booking-status'
 import { loadBookings } from '@/lib/my-bookings'
 import { getViewer, userClient } from '@/lib/supabase/server'
 import { toMinutes } from '@/lib/time'
@@ -50,6 +51,7 @@ async function loadOwn(supabase: Database, userId: string, timeZone: string): Pr
       title: `${held.spots.name}, ${date} ${time}`,
       payUntil: paymentDeadline(held.hold_expires_at).toISOString(),
       expiresAt: held.hold_expires_at,
+      rule: refundRule(held.startsAt, held.cancel_hours, timeZone, new Date(now)),
     },
   }
 }

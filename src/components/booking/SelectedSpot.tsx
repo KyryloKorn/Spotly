@@ -18,6 +18,8 @@ type Props = {
   hours: { opens: number; closes: number } | null
   taken: Taken[]
   quote: Quote | undefined
+  /** What happens to the money when the visit is cancelled. */
+  rule: string | undefined
   problem: string | undefined
   role: 'customer' | 'viewer' | 'admin' | null
   /** The code of the visitor's own booking of this place at this time. */
@@ -40,7 +42,7 @@ function whyNot({ spot, note }: SpotView, wish: Wish): string {
 
 /** Price, free times and the way to pay. On small screens it covers the lower part of the page. */
 export function SelectedSpot(props: Props) {
-  const { view, all, venue, wish, hours, taken, quote, problem, role, ownCode, waitingForPayment, signInLink, busy, panel, onPay, onClose } = props
+  const { view, all, venue, wish, hours, taken, quote, rule, problem, role, ownCode, waitingForPayment, signInLink, busy, panel, onPay, onClose } = props
   const { spot, state } = view
   const { settings } = venue
   const staff = role === 'admin' || role === 'viewer'
@@ -90,6 +92,7 @@ export function SelectedSpot(props: Props) {
             )}
           </p>
         )}
+        {quote && rule && !staff && <p className="mt-2 text-sm font-semibold">{rule}</p>}
         {problem && <p role="alert" className="mt-2 font-semibold text-brick">{problem}</p>}
       </div>
 

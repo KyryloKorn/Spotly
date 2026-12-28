@@ -20,6 +20,8 @@ test('every kind of entry has plain words', () => {
   assert.equal(describe('booking_cancelled', { refund: true }).title, 'Booking cancelled with a refund')
   assert.equal(describe('attendance_changed', { from: 'arrived', to: null }).title, 'Arrival mark removed')
   assert.equal(describe('refund_settled', { amount_cents: 1000 }).title, 'Returned €10 outside Stripe')
+  assert.equal(describe('returned_by_hand', { amount_cents: 800 }).title, 'Returned by hand in Stripe: €8')
+  assert.match(describe('returned_by_hand', { amount_cents: 0 }).title, /did not go through/)
   assert.deepEqual(describe('day_closed', { reason: 'Holiday' }, '2027-01-06'), { title: 'Closed on Wed 6 Jan', lines: ['Holiday'] })
   assert.deepEqual(describe('stripe_checked', { differenceCount: 0 }).lines, ['Everything matches'])
 })

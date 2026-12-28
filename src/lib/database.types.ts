@@ -107,14 +107,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount_cents": number,"booking_id": string | null,"currency": string,"id": string,"is_demo": boolean,"kind": Database["public"]['Enums']["payment_kind"],"membership_id": string | null,"paid_at": string,"stripe_invoice_id": string | null,"stripe_payment_intent_id": string | null,"user_id": string | null
+                    "amount_cents": number,"booking_id": string | null,"currency": string,"id": string,"is_demo": boolean,"kind": Database["public"]['Enums']["payment_kind"],"membership_id": string | null,"paid_at": string,"returned_by_hand_cents": number,"returned_by_hand_checked_at": string | null,"stripe_invoice_id": string | null,"stripe_payment_intent_id": string | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"booking_id"?: string | null,"currency": string,"id"?: string,"is_demo"?: boolean,"kind": Database["public"]['Enums']["payment_kind"],"membership_id"?: string | null,"paid_at"?: string,"stripe_invoice_id"?: string | null,"stripe_payment_intent_id"?: string | null,"user_id"?: string | null
+                    "amount_cents": number,"booking_id"?: string | null,"currency": string,"id"?: string,"is_demo"?: boolean,"kind": Database["public"]['Enums']["payment_kind"],"membership_id"?: string | null,"paid_at"?: string,"returned_by_hand_cents"?: number,"returned_by_hand_checked_at"?: string | null,"stripe_invoice_id"?: string | null,"stripe_payment_intent_id"?: string | null,"user_id"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: number,"booking_id"?: string | null,"currency"?: string,"id"?: string,"is_demo"?: boolean,"kind"?: Database["public"]['Enums']["payment_kind"],"membership_id"?: string | null,"paid_at"?: string,"stripe_invoice_id"?: string | null,"stripe_payment_intent_id"?: string | null,"user_id"?: string | null
+                    "amount_cents"?: number,"booking_id"?: string | null,"currency"?: string,"id"?: string,"is_demo"?: boolean,"kind"?: Database["public"]['Enums']["payment_kind"],"membership_id"?: string | null,"paid_at"?: string,"returned_by_hand_cents"?: number,"returned_by_hand_checked_at"?: string | null,"stripe_invoice_id"?: string | null,"stripe_payment_intent_id"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -317,6 +317,9 @@ isOneToOne: false
               "currency": string,"discount_cents": number,"price_cents": number
             }[]
                            },
+"record_hand_refunds":
+{ Args: { "p_asked_at": string,"p_invoice_id": string,"p_payment_intent_id": string,"p_returned_cents": number }; Returns: string
+                           },
 "record_membership_payment":
 { Args: { "p_amount_cents": number,"p_currency": string,"p_invoice_id": string,"p_membership_id": string,"p_paid_at": string }; Returns: boolean
                            },
@@ -370,6 +373,8 @@ isOneToOne: false
 "kind": Database["public"]['Enums']["payment_kind"],
 "membership_id": string | null,
 "paid_at": string,
+"returned_by_hand_cents": number,
+"returned_by_hand_checked_at": string | null,
 "stripe_invoice_id": string | null,
 "stripe_payment_intent_id": string | null,
 "user_id": string | null

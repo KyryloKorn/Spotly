@@ -6,7 +6,7 @@ import { describeBooking } from '@/lib/booking-status'
 import { formatMoney } from '@/lib/messages'
 import { Attendance } from './Attendance'
 
-type Facts = Pick<AdminBooking, 'status' | 'startsAt' | 'endsAt' | 'payment' | 'attendance'>
+type Facts = Pick<AdminBooking, 'status' | 'startsAt' | 'endsAt' | 'payment' | 'attendance' | 'currency'>
 
 export function AdminBadge({ booking, className }: { booking: Facts; className?: string }) {
   if (booking.attendance) {
@@ -16,8 +16,9 @@ export function AdminBadge({ booking, className }: { booking: Facts; className?:
       </StatusBadge>
     )
   }
-  const view = describeBooking(booking, '', new Date())
-  const failed = booking.payment?.refund?.status === 'failed' && !booking.payment.refund.settled_at
+  const view = describeBooking(booking, new Date())
+  const refund = booking.payment?.refund
+  const failed = refund?.status === 'failed' && !refund.settled_at && refund.amount_cents > 0
   return <StatusBadge tone={failed ? 'bad' : view.tone} className={className}>{view.label}</StatusBadge>
 }
 

@@ -10,6 +10,8 @@ type Props = {
   code: string
   payUntil: string
   expiresAt: string
+  /** What happens to the money when the booking is cancelled later. */
+  rule: string
   /** The buttons stand on a dark background. */
   dark?: boolean
   onCancelled?: () => void
@@ -21,7 +23,7 @@ function clock(ms: number): string {
 }
 
 /** Time left, a way back to the payment page and a way out. */
-export function PaymentButtons({ bookingId, code, payUntil, expiresAt, dark = false, onCancelled }: Props) {
+export function PaymentButtons({ bookingId, code, payUntil, expiresAt, rule, dark = false, onCancelled }: Props) {
   const router = useRouter()
   const [left, setLeft] = useState<number | null>(null)
   const [problem, setProblem] = useState<string>()
@@ -74,6 +76,7 @@ export function PaymentButtons({ bookingId, code, payUntil, expiresAt, dark = fa
           <>Kept for you, <span className="font-semibold tabular-nums">{left === null ? '–:––' : clock(left)}</span> left to pay.</>
         )}
       </p>
+      {!over && <p className={`mt-1 text-sm ${dark ? 'text-mint' : 'text-slate'}`}>{rule}</p>}
       {problem && <p role="alert" className={`mt-2 font-semibold ${dark ? 'text-sun' : 'text-brick'}`}>{problem}</p>}
       <div className="mt-3 flex flex-wrap gap-3">
         {!over && (

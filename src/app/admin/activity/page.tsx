@@ -7,8 +7,8 @@ import { formatMoment } from '@/lib/time'
 
 export const metadata = { title: 'Activity' }
 
-/** These entries can be written without a person: by the daily check and by the make-admin script. */
-const automatic = new Set(['stripe_checked', 'role_changed'])
+/** These entries can be written without a person: by the daily check, the make-admin script and messages from Stripe. */
+const automatic = new Set(['stripe_checked', 'role_changed', 'returned_by_hand'])
 
 export default async function AdminActivityPage({ searchParams }: PageProps<'/admin/activity'>) {
   const [, db, params] = await Promise.all([requireStaff(), userClient(), searchParams])

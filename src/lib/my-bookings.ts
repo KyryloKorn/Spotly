@@ -3,15 +3,21 @@ import { parsePeriod } from './booking.ts'
 import type { Database } from './database.types.ts'
 
 const columns = `id, code, user_id, spot_id, period, guests, status, amount_cents, currency, hold_expires_at, cancel_hours,
-  spots (name, type, zones (name)), payments (refunds (status, reason, settled_at))` as const
+  spots (name, type, zones (name)), payments (amount_cents, returned_by_hand_cents, refunds (status, reason, amount_cents, settled_at))` as const
 
 type Client = SupabaseClient<Database>
 
-export function toBooking<Row extends { period: unknown; payments: { refunds: unknown }[] }>(row: Row) {
-  const { payments, period, ...rest } = row
-  type Refund = Row['payments'][number]['refunds']
-  const payment = payments[0] ? { refund: payments[0].refunds as Refund } : null
-  return { ...rest, ...parsePeriod(period), payment }
+/** A booking has at most one payment, and a payment at most one refund. */
+export function toPayment<Payment extends { refunds: unknown }>([payment]: Payment[]) {
+  if (!payment) return null
+  const { refunds, ...rest } = payment
+  return { ...rest, refund: refunds as Payment['refunds'] }
+}
+
+export function toBooking<Payment extends { refunds: unknown }, Row extends { period: unknown }>(
+  { payments, period, ...rest }: Row & { payments: Payment[] },
+) {
+  return { ...rest, ...parsePeriod(period), payment: toPayment(payments) }
 }
 
 export async function loadBooking(db: Client, code: string) {

@@ -20,6 +20,11 @@ function describe(problem: Problem, timeZone: string): { title: string; text: st
       return { title: `Refund of ${amount} failed`, text: `Return the money to ${who} in another way, for example by bank transfer.` }
     case 'refund_waiting':
       return { title: `Refund of ${amount} is not finished`, text: `Compare with Stripe on the Payments page to try it again. It is for ${who}.` }
+    case 'booking_refunded':
+      return {
+        title: `Booking of ${who} was refunded in Stripe`,
+        text: `${problem.spot}, ${problem.since ? formatMoment(problem.since, timeZone) : ''}: all the money is back, but the place is still kept. Cancel the booking if nobody is coming.`,
+      }
     case 'membership_unpaid':
       return { title: `Membership of ${who} is not paid`, text: 'Stripe tries the card again by itself. The benefits are paused until then.' }
     default:

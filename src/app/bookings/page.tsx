@@ -23,7 +23,7 @@ export default async function BookingsPage() {
     const amount = formatMoney(booking.amount_cents, booking.currency)
     return {
       booking, amount,
-      view: describeBooking(booking, amount, now),
+      view: describeBooking(booking, now),
       ...describePeriod(booking, settings.time_zone),
     }
   })

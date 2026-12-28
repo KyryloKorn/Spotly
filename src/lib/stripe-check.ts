@@ -33,7 +33,7 @@ async function collect<Item>(pages: AsyncIterable<Item>): Promise<Item[]> {
 async function loadPayments(db: Deps['db'], since: string) {
   const size = 1000
   const page = (from: number) => db.from('payments')
-    .select('id, amount_cents, stripe_payment_intent_id, stripe_invoice_id, bookings (code), refunds (amount_cents, status, stripe_refund_id)')
+    .select('id, amount_cents, returned_by_hand_cents, stripe_payment_intent_id, stripe_invoice_id, bookings (code), refunds (amount_cents, status, stripe_refund_id)')
     .eq('is_demo', false).gte('paid_at', since).order('id').range(from, from + size - 1).throwOnError()
   const all: Awaited<ReturnType<typeof page>>['data'] = []
   for (let from = 0; all.length === from; from += size) all.push(...(await page(from)).data)
@@ -86,7 +86,8 @@ export async function compareWithStripe(deps: Deps, days = 90): Promise<Omit<Str
     const refund = payment.refunds
     const here = {
       paid: payment.amount_cents,
-      refunded: refund?.stripe_refund_id && refund.status !== 'failed' ? refund.amount_cents : 0,
+      refunded: payment.returned_by_hand_cents
+        + (refund?.stripe_refund_id && refund.status !== 'failed' ? refund.amount_cents : 0),
     }
     add(spotly, here)
     if (found) add(there, found.money)

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { parsePeriod } from './booking.ts'
 import type { Database } from './database.types.ts'
+import { toPayment } from './my-bookings.ts'
 import { readStripeCheck } from './stripe-check.ts'
 import { addDays, isDate, lastDayOfMonth, toMoment } from './time.ts'
 
@@ -49,7 +50,7 @@ const range = (number: number): [number, number] => [(number - 1) * pageSize, nu
 
 const bookingColumns = `id, code, period, guests, status, attendance, amount_cents, currency, hold_expires_at,
   profiles!bookings_user_id_fkey (name), spots (name, zones (name)),
-  payments (refunds (status, reason, settled_at))` as const
+  payments (amount_cents, returned_by_hand_cents, refunds (status, reason, amount_cents, settled_at))` as const
 
 export async function findBookings(db: Client, filter: BookingFilter, today: string, timeZone: string, size = pageSize) {
   let query = db.rpc('search_bookings', { p_search: filter.q, p_state: filter.state }, { count: 'exact' })
@@ -67,7 +68,7 @@ export async function findBookings(db: Client, filter: BookingFilter, today: str
   return {
     total: count ?? 0,
     bookings: data.map(({ period, payments, ...booking }) => ({
-      ...booking, ...parsePeriod(period), payment: payments[0] ? { refund: payments[0].refunds } : null,
+      ...booking, ...parsePeriod(period), payment: toPayment(payments),
     })),
   }
 }
@@ -78,13 +79,12 @@ export async function loadAdminBooking(db: Client, code: string) {
     .select(`id, code, user_id, period, guests, status, attendance, price_cents, discount_cents, amount_cents, currency,
       hold_expires_at, created_at, cancelled_at,
       profiles!bookings_user_id_fkey (name), spots (name, type, zones (name)),
-      payments (id, amount_cents, paid_at, stripe_payment_intent_id,
+      payments (id, amount_cents, returned_by_hand_cents, paid_at, stripe_payment_intent_id,
         refunds (id, status, reason, amount_cents, created_at, settled_at))`)
     .eq('code', code).maybeSingle().throwOnError()
   if (!data) return null
   const { period, payments, ...booking } = data
-  const [payment] = payments
-  return { ...booking, ...parsePeriod(period), payment: payment ? { ...payment, refund: payment.refunds } : null }
+  return { ...booking, ...parsePeriod(period), payment: toPayment(payments) }
 }
 
 export async function findPayments(db: Client, filter: PaymentFilter) {
@@ -97,8 +97,8 @@ export async function findPayments(db: Client, filter: PaymentFilter) {
   }
   const [{ data: payments }, { data: [totals] }] = await Promise.all([
     db.rpc('search_payments', args)
-      .select(`id, kind, amount_cents, currency, paid_at, is_demo, stripe_payment_intent_id,
-        profiles (name), bookings (code, spots (name)), refunds (status, reason, settled_at)`)
+      .select(`id, kind, amount_cents, returned_by_hand_cents, currency, paid_at, is_demo, stripe_payment_intent_id,
+        profiles (name), bookings (code, spots (name)), refunds (status, amount_cents, settled_at)`)
       .order('paid_at', { ascending: false }).order('id').range(...range(filter.page)).throwOnError(),
     db.rpc('payment_totals', args).throwOnError(),
   ])

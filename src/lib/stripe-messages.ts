@@ -1,6 +1,6 @@
 import type Stripe from 'stripe'
 import { recordInvoice, syncCustomer, syncInvoices, syncSubscription } from './membership.ts'
-import { confirmSession, recordRefund, sendRefund, type Deps } from './payments.ts'
+import { checkSession, confirmSession, recordRefund, sendRefund, syncHandRefunds, type Deps } from './payments.ts'
 
 async function process(deps: Deps, event: Stripe.Event): Promise<void> {
   switch (event.type) {
@@ -54,22 +54,31 @@ export async function handleWebhook(
   }
 }
 
-// Catches up when messages were lost: asks Stripe about recent unpaid bookings, open refunds
-// and everyone who has ever opened the membership page of Stripe.
+/** Payments of the last 90 days that someone returned by hand in Stripe, all or in part. */
+async function findHandRefunds({ stripe }: Deps): Promise<string[]> {
+  const found = new Set<string>()
+  const created = { gte: Math.floor(Date.now() / 1000) - 90 * 86_400 }
+  for await (const { metadata, payment_intent: intent } of stripe.refunds.list({ created, limit: 100 })) {
+    if (intent && !metadata?.refund_id) found.add(typeof intent === 'string' ? intent : intent.id)
+  }
+  return [...found]
+}
+
+// Catches up when messages were lost: asks Stripe about recent unpaid bookings, open refunds,
+// everyone who has ever opened the membership page of Stripe and refunds made by hand.
 export async function checkPayments(deps: Deps): Promise<{ checked: number; problems: number }> {
   const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
   const [{ data: bookings }, { data: refunds }, { data: people }] = await Promise.all([
     deps.db.from('bookings').select('id, checkout_session_id, payments (id)')
       .in('status', ['held', 'expired', 'cancelled']).not('checkout_session_id', 'is', null)
       .gt('created_at', since).throwOnError(),
-    deps.db.from('refunds').select('id, stripe_refund_id').eq('status', 'requested').throwOnError(),
+    deps.db.from('refunds').select('id, stripe_refund_id').eq('status', 'requested').gt('amount_cents', 0).throwOnError(),
     deps.db.from('profiles').select('stripe_customer_id').not('stripe_customer_id', 'is', null).throwOnError(),
   ])
 
   const jobs = [
     ...bookings.filter((booking) => booking.payments.length === 0).map((booking) => async () => {
-      const session = await deps.stripe.checkout.sessions.retrieve(booking.checkout_session_id as string)
-      await confirmSession(deps, session, null)
+      await checkSession(deps, booking.checkout_session_id as string)
     }),
     ...refunds.map((refund) => async () => {
       if (refund.stripe_refund_id) {
@@ -84,7 +93,7 @@ export async function checkPayments(deps: Deps): Promise<{ checked: number; prob
     }),
   ]
   let problems = 0
-  for (const job of jobs) {
+  const attempt = async (job: () => Promise<void>) => {
     try {
       await job()
     } catch (problem) {
@@ -92,5 +101,12 @@ export async function checkPayments(deps: Deps): Promise<{ checked: number; prob
       console.error('Payment check failed', problem)
     }
   }
-  return { checked: jobs.length, problems }
+  for (const job of jobs) await attempt(job)
+  // Last, because the payments themselves may have been missing until now.
+  let byHand: string[] = []
+  await attempt(async () => {
+    byHand = await findHandRefunds(deps)
+  })
+  for (const intent of byHand) await attempt(() => syncHandRefunds(deps, intent))
+  return { checked: jobs.length + byHand.length, problems }
 }

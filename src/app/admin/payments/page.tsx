@@ -11,10 +11,12 @@ import { formatMoment } from '@/lib/time'
 
 export const metadata = { title: 'Payments' }
 
-type Refund = Awaited<ReturnType<typeof findPayments>>['payments'][number]['refunds']
+type Payment = Awaited<ReturnType<typeof findPayments>>['payments'][number]
 
-function RefundBadge({ refund }: { refund: Refund }) {
-  if (!refund) return null
+function RefundBadge({ payment: { refunds: refund, returned_by_hand_cents: byHand, currency } }: { payment: Payment }) {
+  if (!refund || refund.amount_cents === 0) {
+    return byHand > 0 ? <StatusBadge tone="over">{`${formatMoney(byHand, currency)} returned by hand`}</StatusBadge> : null
+  }
   if (refund.settled_at) return <StatusBadge tone="over">Returned outside Stripe</StatusBadge>
   if (refund.status === 'failed') return <StatusBadge tone="bad">Refund failed</StatusBadge>
   return refund.status === 'requested'
@@ -88,7 +90,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<'/ad
               <span className="col-start-2 row-start-1 text-right font-semibold tabular-nums lg:col-start-auto lg:row-start-auto">
                 {formatMoney(payment.amount_cents, payment.currency)}
               </span>
-              <span className="col-start-1 lg:col-start-auto"><RefundBadge refund={payment.refunds} /></span>
+              <span className="col-start-1 lg:col-start-auto"><RefundBadge payment={payment} /></span>
               <span className="col-start-1 lg:col-start-auto">
                 {admin && payment.stripe_payment_intent_id && (
                   <a

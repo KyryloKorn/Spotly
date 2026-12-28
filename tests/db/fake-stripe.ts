@@ -69,7 +69,8 @@ export async function startFakeStripe() {
     }
     if (path[0] === 'payment_intents') return send(200, { object: 'list', has_more: false, data: intents() })
     if (path[0] === 'invoice_payments') {
-      const data = [...invoices.values()].filter(({ status }) => status === 'paid')
+      const wanted = query.get('payment[payment_intent]')
+      const data = [...invoices.values()].filter(({ id, status }) => status === 'paid' && (!wanted || wanted === `pi_${id}`))
         .map(({ id }) => ({ id: `inpay_${id}`, invoice: id, payment: { payment_intent: `pi_${id}` } }))
       return send(200, { object: 'list', has_more: false, data })
     }
@@ -86,7 +87,7 @@ export async function startFakeStripe() {
           amount_total: Number(form.get('line_items[0][price_data][unit_amount]')),
           currency: form.get('line_items[0][price_data][currency]'),
           metadata: { booking_id: form.get('metadata[booking_id]') },
-          expires_at: Number(form.get('expires_at')),
+          expires_at: Number(form.get('expires_at')), custom_text: { submit: { message: form.get('custom_text[submit][message]') } },
           customer: form.get('customer'), subscription: null,
         }
         sessions.set(id, session)
@@ -102,10 +103,15 @@ export async function startFakeStripe() {
       return send(200, session)
     }
     if (path[0] === 'refunds') {
-      if (request.method === 'GET' && !path[1]) return send(200, { object: 'list', data: [...refunds.values()], has_more: false })
+      if (request.method === 'GET' && !path[1]) {
+        const wanted = query.get('payment_intent')
+        const data = [...refunds.values()].filter((refund) => !wanted || refund.payment_intent === wanted)
+        return send(200, { object: 'list', data, has_more: false })
+      }
       if (request.method === 'GET') return send(200, refunds.get(path[1] ?? ''))
-      const paidBack = [...refunds.values()].some((other) => other.payment_intent === form.get('payment_intent'))
-      if (paidBack) return refuse('This payment has already been refunded')
+      const paid = intents().find(({ id }) => id === form.get('payment_intent'))
+      const left = Number(paid?.amount_received) - ((paid?.latest_charge as { amount_refunded: number })?.amount_refunded ?? 0)
+      if (!paid || Number(form.get('amount')) > left) return refuse('Refund amount is greater than unrefunded amount')
       const refund = {
         id: `re_${refunds.size + 1}_${process.pid}`, object: 'refund', status: state.refundStatus,
         amount: Number(form.get('amount')), payment_intent: form.get('payment_intent'),
