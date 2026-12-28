@@ -37,37 +37,6 @@ Spotly is a portfolio project with one invented venue. It shows how to take paym
 | Charts | Recharts |
 | Tests | Node's built-in test runner against a real local database |
 
-## How it works
-
-```mermaid
-sequenceDiagram
-    actor Customer
-    participant App as Next.js server
-    participant DB as Postgres
-    participant Stripe
-    Customer->>App: Pay for a place
-    App->>DB: create_hold (checks rules and price)
-    DB-->>App: booking "held"
-    App->>Stripe: open a payment page
-    App-->>Customer: go to Stripe
-    Customer->>Stripe: pays
-    Stripe->>App: signed webhook
-    App->>DB: confirm_payment (checks booking and amount)
-    DB-->>Customer: live message, the page refreshes
-```
-
-### The same place is never sold twice
-
-Asking "is it free?" and saving afterwards is not safe, because two people can ask in the same second. Here the database itself refuses bookings that overlap:
-
-```sql
-constraint bookings_no_overlap
-  exclude using gist (spot_id with =, period with &&)
-  where (status in ('held', 'confirmed'))
-```
-
-A test sends 50 requests for one place at the same moment and expects exactly one booking.
-
 ### Only Stripe confirms a payment
 
 The page a customer returns to proves nothing, because anyone can open its address. A booking becomes confirmed only after a message with a valid Stripe signature, or after the server itself has asked Stripe, and only for the right booking, amount and currency.
@@ -141,27 +110,6 @@ To see the admin side, create a second account and give it the role. Administrat
 ```bash
 npm run make-admin -- you@example.com
 ```
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Site for development |
-| `npm run build`, `npm start` | Production build |
-| `npm test` | Fast tests, no database needed |
-| `npm run test:db` | Database and payment tests |
-| `npm run check:stripe` | Three months of a membership in the real Stripe sandbox, with a test clock |
-| `npm run typecheck` | TypeScript |
-| `npm run db:update` | Applies new migrations and keeps the data |
-| `npm run db:reset` | **Deletes all local data** and builds the database again |
-| `npm run db:types` | Generates TypeScript types from the database |
-| `npm run db:stop` | Stops the database |
-
-## Tests
-
-There are 156 tests: 37 fast ones and 119 that run against a real Postgres. They cover prices, opening hours, the days when clocks change, access rules, double bookings, webhooks, refunds, memberships and the admin side. Stripe is replaced by a small local server, so no internet is needed.
-
-`npm run test:db` starts a second, separate database, so it never touches the accounts and bookings you made by hand.
 
 ## Structure
 
