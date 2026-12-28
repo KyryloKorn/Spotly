@@ -31,7 +31,7 @@ beforeEach(async () => {
   restoreVenue()
   sql(`update public.profiles set name = 'Anna' where id = '${anna}'; update public.profiles set name = 'Boris 100%' where id = '${boris}'`)
   ;[admin, viewer] = await Promise.all([createPerson('admin'), createPerson('viewer')])
-  db = await signIn(viewer.email)
+  db = await signIn(admin.email)
 })
 after(() => {
   restoreVenue()
@@ -151,7 +151,7 @@ test('a changed place shows the old and new values in the log', async () => {
   assert.deepEqual(entries[0]?.details, {
     name: 'Window desk', changes: { name: ['Desk 1', 'Window desk'], price_cents: [400, 450] },
   })
-  assert.equal(entries[0]?.profiles?.role, 'admin')
+  assert.equal(entries[0]?.profiles?.name, sql(`select name from public.profiles where id = '${admin.id}'`))
   const request = { spot: desk.p_spot_id, start: prague(4, '12:00'), minutes: 60, guests: 1 }
   assert.equal((await quote(visitor, request)).data?.[0]?.price_cents, 450)
   assert.equal(sql(`select amount_cents from public.bookings where id = '${paid.id}'`), '800')
@@ -379,4 +379,37 @@ test('when Stripe is down the button says so and nothing is written', async () =
   fake.state.offline = true
   assert.deepEqual(await checkWithStripe(deps, admin.id), { ok: false, code: 'stripe_unavailable' })
   assert.equal(count('activity_log'), 0)
+})
+
+test('a viewer sees all the numbers, but no name anywhere', async () => {
+  const booking = await openAndPay(anna)
+  await openAndPay(boris, { ...place, start: prague(4, '12:00') })
+  await mark(booking.id, null).throwOnError()
+  await server.rpc('update_settings', { p_admin_id: admin.id, ...rules, p_cancel_hours: 48 }).throwOnError()
+  await checkWithStripe(deps, admin.id)
+  await server.rpc('update_spot', { p_admin_id: admin.id, ...desk, p_active: false }).throwOnError()
+
+  const watching = await signIn(viewer.email)
+  const short = (id: string) => `User ${id.slice(0, 4).toUpperCase()}`
+  const code = sql(`select code from public.bookings where id = '${booking.id}'`)
+  const seen = async (client: Client) => ({
+    bookings: (await findBookings(client, readBookingFilter({}), today, zone)).bookings.map(({ profiles }) => profiles?.name),
+    booking: (await loadAdminBooking(client, code))?.profiles?.name,
+    payments: (await findPayments(client, readPaymentFilter({}))).payments.map(({ profiles }) => profiles?.name).toSorted(),
+    problems: (await loadProblems(client)).map(({ person }) => person),
+    activity: [...new Set((await loadActivity(client, 1)).entries.map(({ profiles }) => profiles?.name))],
+    check: (await loadLastCheck(client))?.by,
+    found: (await findBookings(client, readBookingFilter({ q: 'anna' }), today, zone)).total,
+  })
+  assert.deepEqual(await seen(watching), {
+    bookings: [short(anna), short(boris)], booking: short(anna), payments: [short(anna), short(boris)].toSorted(),
+    problems: [short(anna), short(boris)], activity: [short(admin.id)], check: short(admin.id), found: 0,
+  })
+  const names = await seen(db)
+  assert.deepEqual(names.bookings, ['Anna', 'Boris 100%'])
+  assert.equal(names.found, 1)
+  assert.deepEqual((await watching.from('profiles').select('id')).data, [{ id: viewer.id }])
+
+  sql(`delete from auth.users where id = '${anna}'`)
+  assert.equal((await loadAdminBooking(watching, code))?.profiles, null, 'a deleted account stays recognisable')
 })

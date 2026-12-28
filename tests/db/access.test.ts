@@ -49,12 +49,14 @@ test('a customer sees only their own data', async () => {
   }
 })
 
-test('staff sees everything, and nobody sees Stripe numbers of customers', async () => {
+test('staff sees everything except names, and nobody sees Stripe numbers of customers', async () => {
   for (const client of [viewer, admin]) {
     for (const name of personal) assert.equal((await client.from(name).select('id')).data?.length, 2, name)
     assert.equal((await client.from('activity_log').select('id')).data?.length, 1)
     assert.ok((await client.from('profiles').select('stripe_customer_id')).error)
   }
+  assert.equal((await admin.from('profiles').select('name')).data?.length, 4)
+  assert.equal((await viewer.from('profiles').select('name')).data?.length, 1, 'only their own')
 })
 
 test('the reports follow the same access rules', async () => {
@@ -118,7 +120,7 @@ test('browsers can call only harmless functions, and reports only after signing 
   const harmless = 'get_availability(date), quote_booking(integer,timestamp with time zone,integer,integer)'
   assert.equal(open('anon'), harmless)
   assert.equal(open('authenticated'), [
-    'get_availability(date)', 'get_overview()', 'get_problems()', 'private.is_staff()',
+    'get_availability(date)', 'get_overview()', 'get_problems()', 'private.is_admin()', 'private.is_staff()',
     'payment_totals(text,payment_kind,date,date,boolean)', 'quote_booking(integer,timestamp with time zone,integer,integer)',
     'search_bookings(text,text)', 'search_payments(text,payment_kind,date,date,boolean)',
   ].join(', '))

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { publicEnv } from './lib/env'
+import { cookieOptions } from './lib/supabase/cookies'
 
 function contentPolicy(nonce: string): string {
   const dev = process.env.NODE_ENV === 'development'
@@ -33,6 +34,7 @@ export async function proxy(request: NextRequest) {
   let response = respond()
 
   const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabaseKey, {
+    cookieOptions: cookieOptions(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(list, cacheHeaders) {

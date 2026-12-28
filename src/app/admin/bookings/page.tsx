@@ -33,7 +33,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<'/ad
       <h1 className="text-3xl font-bold tracking-tight">Bookings</h1>
       <Form key={JSON.stringify(filter)} action="/admin/bookings" className="mt-6 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_14rem_auto]">
         <label className="text-sm font-semibold">
-          Name or booking code
+          {viewer.role === 'admin' ? 'Name or booking code' : 'Booking code'}
           <input type="search" name="q" defaultValue={filter.q} maxLength={80} className="field mt-1 font-normal" />
         </label>
         <label className="text-sm font-semibold">

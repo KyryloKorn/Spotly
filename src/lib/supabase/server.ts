@@ -8,11 +8,13 @@ import { publicEnv } from '../env'
 import type { Deps } from '../payments'
 import { addressOf, mayTry, type limits } from '../rate-limit'
 import { stripeClient } from '../stripe'
+import { cookieOptions } from './cookies'
 
 /** Acts as the person who opened the page, so the access rules of the database apply. */
 export async function userClient() {
   const store = await cookies()
   return createServerClient<Database>(publicEnv.supabaseUrl, publicEnv.supabaseKey, {
+    cookieOptions: cookieOptions(),
     cookies: {
       getAll: () => store.getAll(),
       setAll(list) {

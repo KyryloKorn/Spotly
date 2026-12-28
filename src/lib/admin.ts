@@ -12,6 +12,11 @@ type Params = Record<string, string | string[] | undefined>
 
 export const pageSize = 25
 
+/** Only administrators may read names. Others see a short number, so people can still be told apart. */
+export function named<Profile extends { name: string }>(profile: Profile | null, id: string | null) {
+  return profile ?? (id ? { name: `User ${id.slice(0, 4).toUpperCase()}` } : null)
+}
+
 const text = z.string().trim().max(80).catch('')
 const page = z.coerce.number().int().min(1).max(10_000).catch(1)
 
@@ -48,7 +53,7 @@ export function filterLink(path: string, filter: Record<string, string | number>
 
 const range = (number: number): [number, number] => [(number - 1) * pageSize, number * pageSize - 1]
 
-const bookingColumns = `id, code, period, guests, status, attendance, amount_cents, currency, hold_expires_at,
+const bookingColumns = `id, code, user_id, period, guests, status, attendance, amount_cents, currency, hold_expires_at,
   profiles!bookings_user_id_fkey (name), spots (name, zones (name)),
   payments (amount_cents, returned_by_hand_cents, refunds (status, reason, amount_cents, settled_at))` as const
 
@@ -67,8 +72,8 @@ export async function findBookings(db: Client, filter: BookingFilter, today: str
   const { data, count } = await query.order('period', { ascending }).order('id').range(from, from + size - 1).throwOnError()
   return {
     total: count ?? 0,
-    bookings: data.map(({ period, payments, ...booking }) => ({
-      ...booking, ...parsePeriod(period), payment: toPayment(payments),
+    bookings: data.map(({ period, payments, profiles, ...booking }) => ({
+      ...booking, ...parsePeriod(period), payment: toPayment(payments), profiles: named(profiles, booking.user_id),
     })),
   }
 }
@@ -83,8 +88,8 @@ export async function loadAdminBooking(db: Client, code: string) {
         refunds (id, status, reason, amount_cents, created_at, settled_at))`)
     .eq('code', code).maybeSingle().throwOnError()
   if (!data) return null
-  const { period, payments, ...booking } = data
-  return { ...booking, ...parsePeriod(period), payment: toPayment(payments) }
+  const { period, payments, profiles, ...booking } = data
+  return { ...booking, ...parsePeriod(period), payment: toPayment(payments), profiles: named(profiles, booking.user_id) }
 }
 
 export async function findPayments(db: Client, filter: PaymentFilter) {
@@ -97,12 +102,15 @@ export async function findPayments(db: Client, filter: PaymentFilter) {
   }
   const [{ data: payments }, { data: [totals] }] = await Promise.all([
     db.rpc('search_payments', args)
-      .select(`id, kind, amount_cents, returned_by_hand_cents, currency, paid_at, is_demo, stripe_payment_intent_id,
+      .select(`id, user_id, kind, amount_cents, returned_by_hand_cents, currency, paid_at, is_demo, stripe_payment_intent_id,
         profiles (name), bookings (code, spots (name)), refunds (status, amount_cents, settled_at)`)
       .order('paid_at', { ascending: false }).order('id').range(...range(filter.page)).throwOnError(),
     db.rpc('payment_totals', args).throwOnError(),
   ])
-  return { payments, totals: totals ?? { payments: 0, paid_cents: 0, refunded_cents: 0 } }
+  return {
+    payments: payments.map((payment) => ({ ...payment, profiles: named(payment.profiles, payment.user_id) })),
+    totals: totals ?? { payments: 0, paid_cents: 0, refunded_cents: 0 },
+  }
 }
 
 const overview = z.object({
@@ -132,7 +140,7 @@ export async function loadProblems(db: Client): Promise<Problem[]> {
   return (await db.rpc('get_problems').limit(100).throwOnError()).data
 }
 
-const activityColumns = 'id, action, entity, entity_id, details, created_at, profiles (name, role)' as const
+const activityColumns = 'id, actor_id, action, entity, entity_id, details, created_at, profiles (name)' as const
 
 export async function loadActivity(db: Client, number: number) {
   const { data, count } = await db.from('activity_log').select(activityColumns, { count: 'exact' })
@@ -142,19 +150,21 @@ export async function loadActivity(db: Client, number: number) {
   const codes = new Map(bookings.map(({ id, code }) => [id, code]))
   return {
     total: count ?? 0,
-    entries: data.map((entry) => ({ ...entry, bookingCode: codes.get(entry.entity_id ?? '') ?? null })),
+    entries: data.map((entry) => ({
+      ...entry, profiles: named(entry.profiles, entry.actor_id), bookingCode: codes.get(entry.entity_id ?? '') ?? null,
+    })),
   }
 }
 
 export async function loadBookingHistory(db: Client, bookingId: string) {
   const { data } = await db.from('activity_log').select(activityColumns)
     .eq('entity', 'booking').eq('entity_id', bookingId).order('id').limit(100).throwOnError()
-  return data
+  return data.map((entry) => ({ ...entry, profiles: named(entry.profiles, entry.actor_id) }))
 }
 
 export async function loadLastCheck(db: Client) {
-  const { data } = await db.from('activity_log').select('created_at, details, profiles (name)')
+  const { data } = await db.from('activity_log').select('actor_id, created_at, details, profiles (name)')
     .eq('action', 'stripe_checked').order('id', { ascending: false }).limit(1).maybeSingle().throwOnError()
   const result = readStripeCheck(data?.details)
-  return data && result ? { at: data.created_at, by: data.profiles?.name ?? null, result } : null
+  return data && result ? { at: data.created_at, by: named(data.profiles, data.actor_id)?.name ?? null, result } : null
 }

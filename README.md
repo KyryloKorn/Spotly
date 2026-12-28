@@ -59,7 +59,7 @@ Money returned by hand on Stripe's own page is counted too, all of it or a part.
 
 ### Rules live in the database
 
-- **Reading:** row level security decides which rows a person sees.
+- **Reading:** row level security decides which rows a person sees. A viewer sees the whole admin side, but only administrators see names.
 - **Changing:** nobody can write to a table directly, not even the server key. Every change goes through a function that does everything or nothing.
 - **Prices:** the same function calculates the price on the screen and the price that is charged. The browser never sends a price.
 - **Limits:** attempts to pay are counted per person and per internet address. The numbers are in `src/lib/rate-limit.ts`.
