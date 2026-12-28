@@ -4,7 +4,9 @@ export function safePath(value: unknown): string {
   const base = 'http://spotly.invalid'
   try {
     const url = new URL(value, base)
-    return url.origin === base ? url.pathname + url.search : '/'
+    const path = url.pathname + url.search
+    // Checked again, because /.//evil.com becomes //evil.com only after it was read.
+    return url.origin === base && !path.startsWith('//') ? path : '/'
   } catch {
     return '/'
   }

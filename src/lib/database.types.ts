@@ -260,6 +260,9 @@ isOneToOne: false
               "outcome": string,"refund_id": string
             }[]
                            },
+"count_attempt":
+{ Args: { "p_key": string,"p_limit": number,"p_seconds": number }; Returns: boolean
+                           },
 "create_hold":
 { Args: { "p_guests": number,"p_minutes": number,"p_spot_id": number,"p_start": string,"p_user_id": string }; Returns: {
               "amount_cents": number,

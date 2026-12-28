@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { browserClient } from '@/lib/supabase/browser'
+import { browserClient, venueChannel } from '@/lib/supabase/browser'
 
 type Props = { quick?: string; slow?: string }
 
@@ -13,7 +13,7 @@ export function KeepFresh({ quick, slow }: Props) {
 
   useEffect(() => {
     const supabase = browserClient()
-    const channel = supabase.channel('venue')
+    const channel = venueChannel()
       .on('broadcast', { event: 'taken-times' }, () => router.refresh())
       .subscribe()
     const timer = setInterval(() => router.refresh(), late ? 15_000 : 3000)

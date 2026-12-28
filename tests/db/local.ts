@@ -19,7 +19,8 @@ function connect(key: string): Client {
   return createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
-export const visitor = connect(publishableKey)
+export const newVisitor = () => connect(publishableKey)
+export const visitor = newVisitor()
 export const server = connect(secretKey)
 
 /** Runs SQL as the database owner and returns the rows as text. */
@@ -34,7 +35,7 @@ export function sql(query: string): string {
 export function clearData(): void {
   sql(`
     truncate public.refunds, public.payments, public.memberships, public.bookings, public.closed_days,
-      public.activity_log, public.stripe_events;
+      public.activity_log, public.stripe_events, private.rate_limits;
     delete from auth.users where email like '%@test.example';
     update public.spots set active = true;
   `)

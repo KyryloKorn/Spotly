@@ -1,11 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import type { Database } from '../database.types'
 import { publicEnv } from '../env'
 import type { Deps } from '../payments'
+import { addressOf, mayTry, type limits } from '../rate-limit'
 import { stripeClient } from '../stripe'
 
 /** Acts as the person who opened the page, so the access rules of the database apply. */
@@ -38,6 +39,11 @@ export function paymentDeps(): Deps {
   const siteUrl = process.env.SITE_URL
   if (!siteUrl) throw new Error('SITE_URL is missing')
   return { stripe: stripeClient(), db: secretClient(), siteUrl: siteUrl.replace(/\/+$/, '') }
+}
+
+/** Counts one attempt of this visitor. False means that they have to wait. */
+export async function withinLimit(action: keyof typeof limits, viewerId: string): Promise<boolean> {
+  return mayTry(secretClient(), action, viewerId, addressOf((await headers()).get('x-forwarded-for')))
 }
 
 export async function viewerEmail(): Promise<string | undefined> {

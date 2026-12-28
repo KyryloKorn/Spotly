@@ -18,6 +18,7 @@ const messages: Record<string, string> = {
   already_over: 'This visit is already over, so it cannot be cancelled.',
   too_early: 'It is too early for that. Try again when the visit starts.',
   refund_not_failed: 'This refund does not need you any more.',
+  too_many_attempts: 'Too many attempts. Wait a while and try again.',
   price_too_low: 'Stripe refuses very small payments, so the shortest visit must cost at least €1, also with the member discount.',
   name_taken: 'Another place already has this name.',
   member_window_too_short: 'Members must be able to book at least as far ahead as everyone else.',

@@ -1,6 +1,6 @@
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { browserClient } from '@/lib/supabase/browser'
+import { browserClient, venueChannel } from '@/lib/supabase/browser'
 import type { Taken } from '@/lib/venue'
 
 const refreshEvery = 30_000
@@ -42,8 +42,7 @@ export function useTaken(date: string, initial: Answer) {
       if (document.visibilityState === 'visible') soon()
     }
 
-    const channel = supabase
-      .channel('venue')
+    const channel = venueChannel()
       .on('broadcast', { event: 'taken-times' }, ({ payload }) => {
         if (!Array.isArray(payload?.dates) || payload.dates.includes(current.current)) soon()
       })

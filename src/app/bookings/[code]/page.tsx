@@ -9,7 +9,7 @@ import { cancelDeadline, describeBooking, refundRule } from '@/lib/booking-statu
 import { formatMoney } from '@/lib/messages'
 import { loadBooking } from '@/lib/my-bookings'
 import { checkReturn } from '@/lib/payments'
-import { getViewer, paymentDeps, userClient } from '@/lib/supabase/server'
+import { getViewer, paymentDeps, userClient, withinLimit } from '@/lib/supabase/server'
 import { formatDate, formatTime, localTime } from '@/lib/time'
 
 export const metadata = { title: 'Your booking' }
@@ -27,7 +27,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<'/
   // The customer came back from Stripe, but its message has not arrived yet.
   const mine = viewer.id === found.user_id
   const waiting = paid === '1' && mine && !found.payment && (found.status === 'held' || found.status === 'expired')
-  const answer = waiting ? await checkReturn(paymentDeps(), found.id) : null
+  const answer = !waiting ? null
+    : await withinLimit('return', viewer.id) ? await checkReturn(paymentDeps(), found.id) : 'unknown'
   const booking = (answer === 'paid' ? await loadBooking(supabase, code) : null) ?? found
 
   const now = new Date()

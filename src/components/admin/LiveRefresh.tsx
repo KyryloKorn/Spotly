@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
-import { browserClient } from '@/lib/supabase/browser'
+import { browserClient, venueChannel } from '@/lib/supabase/browser'
 
 /** Loads the page again a moment after any booking has changed. */
 export function LiveRefresh() {
@@ -10,7 +10,7 @@ export function LiveRefresh() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const supabase = browserClient()
-    const channel = supabase.channel('venue')
+    const channel = venueChannel()
       .on('broadcast', { event: 'taken-times' }, () => {
         clearTimeout(timer)
         timer = setTimeout(() => router.refresh(), 400)

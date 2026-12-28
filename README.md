@@ -93,6 +93,8 @@ Money returned by hand on Stripe's own page is counted too, all of it or a part.
 - **Reading:** row level security decides which rows a person sees.
 - **Changing:** nobody can write to a table directly, not even the server key. Every change goes through a function that does everything or nothing.
 - **Prices:** the same function calculates the price on the screen and the price that is charged. The browser never sends a price.
+- **Limits:** attempts to pay are counted per person and per internet address. The numbers are in `src/lib/rate-limit.ts`.
+- **Live updates:** everyone can listen to the channel of the map, only the database can write to it.
 
 ## Run it locally
 
@@ -159,7 +161,7 @@ npm run make-admin -- you@example.com
 
 ## Tests
 
-There are 156 tests: 37 fast ones and 119 that run against a real Postgres. They cover prices, opening hours, the days when clocks change, access rules, double bookings, webhooks, refunds, memberships and the admin side. Stripe is replaced by a small local server, so no internet is needed.
+There are 163 tests: 39 fast ones and 124 that run against a real Postgres. They cover prices, opening hours, the days when clocks change, access rules, double bookings, webhooks, refunds, memberships and the admin side. Stripe is replaced by a small local server, so no internet is needed.
 
 `npm run test:db` starts a second, separate database, so it never touches the accounts and bookings you made by hand.
 
